@@ -16,6 +16,7 @@ const crypto = require('crypto');
 const { authenticator } = require('otplib');
 const QRCode = require('qrcode');
 const { notifyBotHub } = require('./botHub');
+const { ensureThumbs, withThumb } = require('./thumbs');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -1153,7 +1154,7 @@ function mapGithubProject(p) {
 app.get('/api/projects', (req, res) => {
   // Bevorzugt kuratierte GitHub-Projekte; Fallback auf manuelle Projekte (Übergang)
   const gh = dbAll('SELECT * FROM github_projects WHERE selected = 1 ORDER BY sort_order ASC, gh_pushed_at DESC');
-  if (gh.length) return res.json(gh.map(mapGithubProject));
+  if (gh.length) return res.json(gh.map(mapGithubProject).map(p => ({ ...p, images: p.images.map(withThumb) })));
   const projects = dbAll('SELECT * FROM projects ORDER BY sort_order ASC, id DESC');
   res.json(projects.map(p => ({
     ...p,
@@ -1354,6 +1355,12 @@ app.put('/api/admin/github/reorder', requireAuth, (req, res) => {
   res.json({ success: true });
 });
 
+// Vorschaubilder für alle Projektbilder nachziehen (Serverstart und nach dem Speichern)
+function refreshThumbs() {
+  const rows = dbAll('SELECT images FROM github_projects WHERE selected = 1');
+  return ensureThumbs(rows.flatMap(r => safeJson(r.images, []) || []).map(i => i && i.path));
+}
+
 // Auswahl + eigene Inhalte + Bilder eines Repos speichern
 app.put('/api/admin/github/projects/:repoId', requireAuth, projectUpload, (req, res) => {
   const repoId = parseInt(req.params.repoId);
@@ -1384,6 +1391,7 @@ app.put('/api/admin/github/projects/:repoId', requireAuth, projectUpload, (req, 
      b.custom_link || null, JSON.stringify(images), logo, b.status || 'completed',
      parseInt(b.sort_order) || row.sort_order || 0, keep(b.group_name, row.group_name), keep(b.group_desc, row.group_desc), repoId]
   );
+  refreshThumbs();
   res.json({ success: true, images });
 });
 
@@ -2653,19 +2661,21 @@ app.post('/api/appointments', requireCustomerAuth, (req, res) => {
   const customer = dbGet('SELECT email, name FROM customers WHERE id = ?', [customerId]);
   const customerName = customer?.name || customer?.email?.split('@')[0] || 'Kunde';
 
-  sendNotificationEmail(
-    dbGet("SELECT value FROM settings WHERE key = 'smtp_user'")?.value || '',
-    'Neuer Terminwunsch',
-    `
+  // An die Geschäfts-E-Mail, mit denselben Benachrichtigungs-Einstellungen wie Buchungen
+  const base = (dbGet("SELECT value FROM settings WHERE key = 'site_url'")?.value || SITE_URL).replace(/\/$/, '');
+  adminNotify('booking', {
+    subject: 'Neuer Terminwunsch',
+    html: `
       <h2>Neuer Terminwunsch</h2>
       <p><strong>Kunde:</strong> ${esc(customerName)} (${esc(customer?.email)})</p>
-      <p><strong>Datum:</strong> ${date}</p>
-      <p><strong>Uhrzeit:</strong> ${time_slot}</p>
-      <p><strong>Art:</strong> ${esc(type || 'Beratungsgespräch')}</p>
+      <p><strong>Datum:</strong> ${esc(date)}</p>
+      <p><strong>Uhrzeit:</strong> ${esc(time_slot)}</p>
+      <p><strong>Art:</strong> ${esc(type || 'consultation')}</p>
       ${notes ? `<p><strong>Notizen:</strong> ${esc(notes)}</p>` : ''}
-      <p><a href="${process.env.BASE_URL || 'http://localhost:3000'}/admin/">Im Admin-Panel ansehen</a></p>
-    `
-  );
+      <p><a href="${base}/admin/">Im Admin-Panel ansehen</a></p>
+    `,
+    discordText: `**${String(customerName).substring(0, 100)}** — ${date} ${time_slot} Uhr (Terminwunsch)`
+  }, { email: true, discord: true });
 
   res.json({ success: true, id: result.lastInsertRowid });
 });
@@ -3355,6 +3365,7 @@ app.use((err, req, res, next) => {
 // Start server after database is initialized
 initDatabase().then(() => {
   app.listen(PORT, () => {
+    refreshThumbs();
     console.log(`Server running on http://localhost:${PORT}`);
     console.log(`Admin panel: http://localhost:${PORT}/admin`);
   });

@@ -276,20 +276,6 @@
     ]
   },
   {
-    "fn": "LawNet-Team/WebNet",
-    "title": "WebNet",
-    "status": "completed",
-    "link": "",
-    "tags": [
-      "Laravel 11",
-      "Tailwind",
-      "Alpine.js"
-    ],
-    "desc": "Website-Template für FiveM-Server mit eigenem Admin-Panel.",
-    "detail": "Ein Website-Template für FiveM-Roleplay-Server auf Basis von Laravel 11, Tailwind und Alpine.js. Das eigene Admin-Panel verwaltet News, Team, Galerie mit Lightbox, Regelwerk, Benutzer und den Server-Status. Gedacht für Communities, die schnell eine saubere Webseite brauchen.",
-    "images": []
-  },
-  {
     "fn": "Mas0n1x/AMO",
     "title": "AMO",
     "status": "in_progress",

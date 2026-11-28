@@ -428,7 +428,7 @@
     </div>
     <div class="facts">
       <div class="fact"><div class="n" data-count="2300" data-suffix="+">2.300+</div><div class="l">Nutzer täglich</div></div>
-      <div class="fact"><div class="n" data-count="9" data-suffix="">9</div><div class="l">Systeme im Betrieb</div></div>
+      <div class="fact"><div class="n" id="fact-projects" data-count="16" data-suffix="">16</div><div class="l">Projekte</div></div>
       <div class="fact"><div class="n">1</div><div class="l">Ansprechpartner für alles</div></div>
     </div>
   </div>
@@ -439,8 +439,8 @@
 <section id="sys" class="sect stage">
   <div class="wrap wide">
     <div class="shead">
-      <h2 class="big">Ein Kern, acht Systeme.</h2>
-      <p class="lead">Anmeldung, Daten und Infrastruktur teilen sich alle Systeme. Wer eines nutzt, nimmt das nächste ohne Umweg dazu. Fahr mit der Maus über einen Namen und sieh, woran er hängt.</p>
+      <h2 class="big">Ein Kern, sieben Systeme.</h2>
+      <p class="lead">Die LawNet-Module teilen sich Anmeldung und Daten: Wer eines nutzt, nimmt das nächste ohne Umweg dazu. Fahr mit der Maus über einen Namen und sieh, woran er hängt.</p>
     </div>
     <div class="sysgrid">
       <ul class="sys-list" id="syslist">
@@ -448,7 +448,6 @@
         <li><button class="sys-row" data-id="jarvis" data-open><h3>Jarvis</h3><p>Lokaler KI-Sprachassistent ohne Cloud-Zwang</p><span class="st wip">In Arbeit</span></button></li>
         <li><button class="sys-row" data-id="aurora" data-open><h3>Aurora</h3><p>Ressourcenschonende Self-Hosted Cloud für den Raspberry Pi</p><span class="st">Live</span></button></li>
         <li><button class="sys-row" data-id="homelab" data-open><h3>Homelab-Dashboard</h3><p>Steuerzentrale für Container, Monitoring und Backups</p><span class="st">Live</span></button></li>
-        <li><button class="sys-row" data-id="webnet" data-open><h3>WebNet</h3><p>Website-Template für FiveM-Server mit eigenem Admin-Panel</p><span class="st">Live</span></button></li>
         <li><button class="sys-row" data-id="amo" data-open><h3>AMO</h3><p>Cross-Platform-App für iOS, Android und Web mit WebRTC-Anrufen</p><span class="st wip">In Arbeit</span></button></li>
         <li><button class="sys-row" data-id="tracker" data-open><h3>ProductivityTracker</h3><p>Kanban, Pomodoro und Gamification als Desktop-App</p><span class="st">Live</span></button></li>
         <li><button class="sys-row" data-id="passwort" data-open><h3>Passwort-Manager</h3><p>Lokaler Tresor mit AES-256 und Leak-Check</p><span class="st">Live</span></button></li>
@@ -486,7 +485,7 @@
     <div class="abt">
       <div class="prose">
         <p>Ich bin <strong>Max-Cedrik</strong>, Gründer und Entwickler hinter Mas0n1x, und ich arbeite <strong>solo</strong>. Frontend, Backend, KI und Infrastruktur kommen von mir, du hast einen Ansprechpartner statt Agentur-Pingpong.</p>
-        <p>Angefangen hat alles im GTA-Roleplay: Als Polizei-Chief brauchte ich Werkzeuge, die es so nicht gab, also habe ich sie gebaut. Daraus wurde <strong>LawNet</strong>, ein modulares CAD/MDT-Ökosystem aus über einem Dutzend zusammenspielender Systeme. Es läuft heute auf mehreren Servern und wird über meine eigene Plattform <strong>SaleNet</strong> verkauft.</p>
+        <p>Angefangen hat alles im GTA-Roleplay: Als Polizei-Chief brauchte ich Werkzeuge, die es so nicht gab, also habe ich sie gebaut. Daraus wurde <strong>LawNet</strong>, ein modulares CAD/MDT-Ökosystem aus zehn zusammenspielenden Modulen. Es läuft heute auf mehreren Servern und wird über meine eigene Plattform <strong>SaleNet</strong> verkauft.</p>
         <p>Mir zählt nicht das schnellste Ergebnis, sondern das, das sich <strong>richtig anfühlt</strong>.</p>
       </div>
       <dl class="stack" aria-label="Tech-Stack">
@@ -589,7 +588,7 @@
   const spy=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){navlinks.forEach(a=>a.classList.toggle('act',a.getAttribute('href')==='#'+e.target.id));}}),{rootMargin:'-45% 0px -50% 0px'});
   document.querySelectorAll('section[id],header[id]').forEach(s=>spy.observe(s));
   // Zähler
-  function cu(el){const t=+el.dataset.count,s=el.dataset.suffix||'';if(REDM){el.textContent=t.toLocaleString('de-DE')+s;return;}const d=1300,s0=performance.now();(function tk(n){const p=Math.min(1,(n-s0)/d),e=1-Math.pow(1-p,3);el.textContent=Math.round(t*e).toLocaleString('de-DE')+s;if(p<1)requestAnimationFrame(tk);})(performance.now());}
+  function cu(el){const s=el.dataset.suffix||'';if(REDM){el.textContent=(+el.dataset.count).toLocaleString('de-DE')+s;return;}const d=1300,s0=performance.now();(function tk(n){const p=Math.min(1,(n-s0)/d),e=1-Math.pow(1-p,3);el.textContent=Math.round(el.dataset.count*e).toLocaleString('de-DE')+s;if(p<1)requestAnimationFrame(tk);})(performance.now());}
   const so=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){cu(e.target);so.unobserve(e.target);}}),{threshold:.5});document.querySelectorAll('[data-count]').forEach(e=>so.observe(e));
   function clean(t){if(!t)return'';let n=0;return String(t).replace(/\s[\u2014\u2013]\s/g,()=>n++?', ':': ');}
   function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2200);}
@@ -651,7 +650,6 @@
     const N=[
       {id:'hub',x:50,y:50,r:5.4,hub:true,label:'Kern'},
       {id:'lawnet',x:25,y:42,r:9.2,label:'LawNet'},
-      {id:'webnet',x:12,y:15,r:4.6,label:'WebNet'},
       {id:'amo',x:46,y:12,r:4.6,label:'AMO'},
       {id:'jarvis',x:80,y:24,r:5.6,label:'Jarvis'},
       {id:'aurora',x:88,y:58,r:5,label:'Aurora'},
@@ -661,8 +659,8 @@
     ];
     N.forEach((n,i)=>{n.k=0;n.ph=i*1.7;n.sp=.35+((i*37)%10)/40;n.ox=0;n.oy=0;n.vx=0;n.vy=0;});
     const byId=Object.fromEntries(N.map(n=>[n.id,n]));
-    const E=[];['lawnet','webnet','amo','jarvis','aurora','homelab','passwort','tracker'].forEach(id=>E.push(['hub',id]));
-    [['lawnet','webnet'],['jarvis','homelab'],['aurora','homelab'],['homelab','passwort'],['passwort','tracker']].forEach(e=>E.push(e));
+    const E=[];['lawnet','amo','jarvis','aurora','homelab','passwort','tracker'].forEach(id=>E.push(['hub',id]));
+    [['jarvis','homelab'],['aurora','homelab'],['homelab','passwort'],['passwort','tracker']].forEach(e=>E.push(e));
     const nb=Object.fromEntries(N.map(n=>[n.id,[]]));E.forEach(([a,c])=>{nb[a].push(c);nb[c].push(a);});
     const P=E.map((e,i)=>({e,t:Math.random(),v:(.05+Math.random()*.07)*(i%2?1:-1)}));
     let W=0,H=0,dpr=1,active=null,col={},vis=true,last=performance.now();
@@ -741,13 +739,13 @@
 
   // ===== Projekte: Bildkarten, Schaufenster und Detailfenster =====
   let PS=[],ALL=[];
-  const BYSYS={lawnet:'LawNet',jarvis:'Jarvis',aurora:'Aurora',homelab:'Homelab-Dashboard',webnet:'WebNet',amo:'AMO',tracker:'ProductivityTracker',passwort:'Passwort-Manager'};
+  const BYSYS={lawnet:'LawNet',jarvis:'Jarvis',aurora:'Aurora',homelab:'Homelab-Dashboard',amo:'AMO',tracker:'ProductivityTracker',passwort:'Passwort-Manager'};
   const imgsOf=p=>(p.images&&p.images.length)?p.images:(p.image?[{path:p.image}]:[]);
   const statusOf=p=>p.status==='in_progress'?['wip','In Arbeit']:p.status==='planned'?['wip','Geplant']:['','Live'];
   const tagsHtml=p=>`<div class="atags">${(p.tags||[]).slice(0,5).map(t=>`<span class="atag">${esc(t)}</span>`).join('')}</div>`;
   function card(p,i,wide){
     const im=imgsOf(p),[cls,st]=statusOf(p);
-    const shot=im.length?`<span class="shot">${im.slice(0,2).map((x,n)=>`<img src="${esc(x.path)}" alt="${n?'':esc(p.title+' – Screenshot')}" loading="lazy">`).join('')}</span>`:`<span class="shot empty" aria-hidden="true"><b>${esc(p.title)}</b></span>`;
+    const shot=im.length?`<span class="shot">${im.slice(0,2).map((x,n)=>`<img src="${esc(x.thumb||x.path)}" alt="${n?'':esc(p.title+' – Screenshot')}" loading="lazy">`).join('')}</span>`:`<span class="shot empty" aria-hidden="true"><b>${esc(p.title)}</b></span>`;
     const mods=wide&&p.members?`<div class="mods">${p.members.map((m,n)=>`<button type="button" data-mod="${n}">${esc(n?m.title:m.title+' Kern')}</button>`).join('')}</div>`:'';
     return `<article class="card${wide?' wide':''}" data-i="${i}" tabindex="0" aria-label="${esc(p.title)} – Details ansehen">${shot}<div class="cbody"><div class="chead"><h3>${esc(p.title)}</h3><span class="pstat ${cls}">${st}</span></div><p class="pdesc">${esc(clean(p.description))}</p>${mods}${tagsHtml(p)}</div></article>`;
   }
@@ -757,11 +755,11 @@
     const items=ALL.filter(p=>!p.members&&imgsOf(p).length);
     if(items.length<6){el.innerHTML='';return;}
     el.innerHTML=[0,1].map(r=>{const set=items.filter((_,i)=>i%2===r);
-      const html=dup=>set.map(p=>`<button type="button" data-p="${ALL.indexOf(p)}"${dup?' tabindex="-1" aria-hidden="true"':''}><img src="${esc(imgsOf(p)[0].path)}" alt="${dup?'':esc(p.title)}" loading="lazy"><span>${esc(p.title)}</span></button>`).join('');
+      const html=dup=>set.map(p=>`<button type="button" data-p="${ALL.indexOf(p)}"${dup?' tabindex="-1" aria-hidden="true"':''}><img src="${esc(imgsOf(p)[0].thumb||imgsOf(p)[0].path)}" alt="${dup?'':esc(p.title)}" loading="lazy"><span>${esc(p.title)}</span></button>`).join('');
       return `<div class="band-row${r?' rev':''}" style="--dur:${set.length*7}s">${html(false)}${html(true)}</div>`;}).join('');
     el.querySelectorAll('button').forEach(b=>b.onclick=()=>od(ALL[+b.dataset.p]));
   }
-  async function load(){const g=document.getElementById('arch-grid');try{const r=await fetch('/api/projects');if(!r.ok)throw 0;const raw=await r.json();
+  async function load(){const g=document.getElementById('arch-grid');try{const r=await fetch('/api/projects');if(!r.ok)throw 0;const raw=await r.json();if(raw.length){const f=document.getElementById('fact-projects');f.dataset.count=raw.length;f.textContent=raw.length;}
     // Module hängen über "group" an ihrem Hauptprojekt (im Admin unter "Teil von" pflegbar)
     const key=t=>(t||'').toLowerCase(),titles=new Set(raw.map(p=>key(p.title))),kids={};
     raw.forEach(p=>{if(p.group&&titles.has(key(p.group)))(kids[key(p.group)]=kids[key(p.group)]||[]).push(p);});
@@ -789,7 +787,7 @@
     if(!p)return;
     GAL={list:imgsOf(p),n:0,title:p.title};
     const many=GAL.list.length>1,arrow=(dir,cls,label)=>`<button type="button" class="marr ${cls}" onclick="galShow(GAL.n+(${dir}))" aria-label="${label}"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>`;
-    const gal=GAL.list.length?`<div class="mgal"><div class="mstage"><img id="gal-main" src="${esc(GAL.list[0].path)}" alt="${esc(p.title)}" onclick="lbox()">${many?arrow(-1,'prev','Vorheriges Bild')+arrow(1,'next','Nächstes Bild'):''}</div>${many?`<div class="mthumbs">${GAL.list.map((x,i)=>`<button type="button" onclick="galShow(${i})" aria-label="Bild ${i+1}" aria-current="${!i}"><img src="${esc(x.path)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}</div>`:'';
+    const gal=GAL.list.length?`<div class="mgal"><div class="mstage"><img id="gal-main" src="${esc(GAL.list[0].path)}" alt="${esc(p.title)}" onclick="lbox()">${many?arrow(-1,'prev','Vorheriges Bild')+arrow(1,'next','Nächstes Bild'):''}</div>${many?`<div class="mthumbs">${GAL.list.map((x,i)=>`<button type="button" onclick="galShow(${i})" aria-label="Bild ${i+1}" aria-current="${!i}"><img src="${esc(x.thumb||x.path)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}</div>`:'';
     const detail=esc(clean(p.detail||p.description||'')).replace(/\n/g,'<br>');
     const code=(p.repo_url&&!p.private)?`<a href="${esc(p.repo_url)}" target="_blank" rel="noopener" class="btn btn-g"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Code ansehen</a>`:'';
     const eco=p.members?`<div class="eco"><h3>Im Ökosystem</h3><ul>${p.members.map((m,i)=>`<li><button type="button" data-mod="${i}"><b>${esc(i?m.title:m.title+' Kern')}</b><span>${esc(clean(i?m.description:(m.detail||m.description)))}</span></button></li>`).join('')}</ul></div>`:'';
