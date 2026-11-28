@@ -486,6 +486,10 @@ async function initDatabase() {
     )
   `);
 
+  // Gruppierung: Module zeigen auf ihr Hauptprojekt (Titel), das Hauptprojekt trägt den Ökosystem-Text
+  try { db.run('ALTER TABLE github_projects ADD COLUMN group_name TEXT'); } catch (e) {}
+  try { db.run('ALTER TABLE github_projects ADD COLUMN group_desc TEXT'); } catch (e) {}
+
   // Magic-Links für passwortlosen Zugang zum Kundenportal (öffentliche Anfrage).
   db.run(`
     CREATE TABLE IF NOT EXISTS magic_links (
@@ -496,6 +500,9 @@ async function initDatabase() {
       created_at TEXT DEFAULT (datetime('now'))
     )
   `);
+
+  // Frühere Backup-Automatik (backup_enabled) in die jetzige überführen
+  db.run("INSERT OR IGNORE INTO settings (key, value) SELECT 'backup_auto_enabled', 'true' FROM settings WHERE key = 'backup_enabled' AND value = 'true'");
 
   // Check if admin exists
   const adminCheck = db.exec("SELECT * FROM admin WHERE id = 1");
@@ -511,9 +518,17 @@ async function initDatabase() {
 
 // Save database to file
 function saveDatabase() {
-  const data = db.export();
-  const buffer = Buffer.from(data);
-  fs.writeFileSync(dbPath, buffer);
+  // Erst vollständig daneben schreiben, dann umbenennen: ein Absturz mittendrin
+  // lässt so die bisherige Datei unversehrt.
+  const tmp = `${dbPath}.tmp`;
+  const fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeFileSync(fd, Buffer.from(db.export()));
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(tmp, dbPath);
 }
 
 // Helper functions for database queries
@@ -578,7 +593,7 @@ const upload = multer({
     if (extname && mimetype) {
       cb(null, true);
     } else {
-      cb(new Error('Only image files are allowed'));
+      cb(Object.assign(new Error('Nur Bilddateien sind erlaubt.'), { status: 400 }));
     }
   },
   limits: { fileSize: 5 * 1024 * 1024 } // 5MB limit
@@ -589,21 +604,27 @@ const projectUpload = upload.fields([
 ]);
 
 // Middleware
-// CORS nur für eigene Domains (same-origin Requests aus Admin/Kunde/Website).
-// Server-zu-Server / curl (kein Origin-Header) bleibt erlaubt.
-const allowedOrigins = [
+// CORS nur für eigene Domains. Requests ohne Origin-Header (Server-zu-Server, curl)
+// bleiben erlaubt, ebenso Aufrufe vom selben Host, unter dem die Seite läuft.
+const SITE_URL = (process.env.SITE_URL || 'https://mas0n1x.online').replace(/\/$/, '');
+const allowedOrigins = new Set([
   'https://mas0n1x.online',
   'https://www.mas0n1x.online',
+  'https://mas0n1x.site',
+  'https://www.mas0n1x.site',
   'http://localhost:8101',
-  'http://localhost:3000'
-];
-app.use(cors({
-  origin: (origin, cb) => {
-    if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
-    cb(new Error('Nicht durch CORS erlaubt'));
-  },
-  credentials: true
-}));
+  'http://localhost:3000',
+  ...(process.env.ALLOWED_ORIGINS || '').split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean)
+]);
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (!origin || allowedOrigins.has(origin)) return next();
+  try {
+    if (new URL(origin).host === req.headers.host) return next();
+  } catch (e) { /* z. B. "null" */ }
+  res.status(403).json({ error: 'Zugriff von dieser Domain ist nicht erlaubt.' });
+});
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({
   verify: (req, res, buf) => {
     req.rawBody = buf;
@@ -663,6 +684,28 @@ app.use((req, res, next) => {
     return res.status(404).end();
   }
   next();
+});
+// Kunden-Anhänge: nur für den Admin oder den Kunden, dem die Anfrage gehört.
+// Muss VOR den Static-Handlern stehen. Der Pfad wird normalisiert, damit sich der
+// Schutz nicht mit "//" oder %-Kodierung umgehen lässt.
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  let pathname;
+  try { pathname = path.posix.normalize(decodeURIComponent(req.path)); } catch (e) { return res.status(400).end(); }
+  const match = pathname.match(/^\/uploads\/requests(?:\/(.*))?$/i);
+  if (!match) return next();
+
+  const { authenticated, customerId } = req.session || {};
+  if (!authenticated && !customerId) return res.status(401).json({ error: 'Bitte zuerst anmelden.' });
+  const file = authenticated
+    ? dbGet('SELECT filename FROM request_files WHERE filename = ?', [match[1] || ''])
+    : dbGet('SELECT rf.filename FROM request_files rf JOIN project_requests pr ON pr.id = rf.request_id WHERE rf.filename = ? AND pr.customer_id = ?', [match[1] || '', customerId]);
+  if (!file) return res.status(404).json({ error: 'Datei nicht gefunden' });
+
+  res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.sendFile(path.join(__dirname, '..', 'uploads', 'requests', path.basename(file.filename)), { cacheControl: false }, (err) => {
+    if (err && !res.headersSent) res.status(404).json({ error: 'Datei nicht gefunden' });
+  });
 });
 app.use(express.static(path.join(__dirname, '..'), { dotfiles: 'deny' }));
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
@@ -732,7 +775,7 @@ const requestUpload = multer({
   fileFilter: (req, file, cb) => {
     const allowed = /\.(jpe?g|png|gif|webp|bmp|pdf|docx?|xlsx?|pptx?|txt|csv|zip|rar|7z)$/i;
     if (allowed.test(file.originalname)) return cb(null, true);
-    cb(new Error('Dieser Dateityp ist nicht erlaubt. Erlaubt sind Bilder, PDF, Office-Dokumente, Text und Archive.'));
+    cb(Object.assign(new Error('Dieser Dateityp ist nicht erlaubt. Erlaubt sind Bilder, PDF, Office-Dokumente, Text und Archive.'), { status: 400 }));
   },
   limits: { fileSize: 25 * 1024 * 1024 } // 25MB limit
 });
@@ -982,8 +1025,8 @@ app.get('/api/maintenance', (req, res) => {
     message: get('maintenance_message'),
     from: get('maintenance_from'),
     until: get('maintenance_until'),
-    whitelist: get('maintenance_whitelist'),
-    your_ip: clientIp(req)
+    // IP-Angaben nur für den Admin
+    ...(req.session.authenticated ? { whitelist: get('maintenance_whitelist'), your_ip: clientIp(req) } : {})
   });
 });
 
@@ -1094,13 +1137,16 @@ function mapGithubProject(p) {
     images: p.images ? safeJson(p.images, []) : [],
     logo: p.logo || null,
     tags,
-    link: p.custom_link || p.gh_homepage || p.gh_url,
+    // Private Repos nie verlinken: für Besucher wäre das ein 404 und verrät den Repo-Namen
+    link: p.custom_link || p.gh_homepage || (p.gh_private ? '' : p.gh_url),
+    group: p.group_name || '',
+    group_desc: p.group_desc || '',
     status: p.status || 'completed',
     stars: p.gh_stars || 0,
     language: p.gh_language || null,
     pushed_at: p.gh_pushed_at || null,
     private: !!p.gh_private,
-    repo_url: p.gh_url
+    repo_url: p.gh_private ? null : p.gh_url
   };
 }
 
@@ -1291,7 +1337,8 @@ app.get('/api/admin/github/repos', requireAuth, async (req, res) => {
         gh_pushed_at: r.gh_pushed_at, gh_homepage: r.gh_homepage,
         selected: !!r.selected, custom_title: r.custom_title || '', custom_desc: r.custom_desc || '',
         detail_desc: r.detail_desc || '', custom_tags: safeJson(r.custom_tags, []), custom_link: r.custom_link || '',
-        images: safeJson(r.images, []), logo: r.logo || null, status: r.status || 'completed', sort_order: r.sort_order || 0
+        images: safeJson(r.images, []), logo: r.logo || null, status: r.status || 'completed', sort_order: r.sort_order || 0,
+        group_name: r.group_name || '', group_desc: r.group_desc || ''
       }))
     });
   } catch (e) {
@@ -1328,11 +1375,14 @@ app.put('/api/admin/github/projects/:repoId', requireAuth, projectUpload, (req, 
     : (row.custom_tags || '[]');
   const sel = (b.selected === '1' || b.selected === 'true' || b.selected === true) ? 1 : 0;
 
+  // Gruppenfelder nur ändern, wenn sie mitgeschickt werden (der Sichtbar-Schalter lässt sie weg)
+  const keep = (val, old) => (val === undefined ? old || null : String(val).trim() || null);
+
   dbRun(
-    `UPDATE github_projects SET selected=?,custom_title=?,custom_desc=?,detail_desc=?,custom_tags=?,custom_link=?,images=?,logo=?,status=?,sort_order=?,updated_at=datetime('now') WHERE repo_id=?`,
+    `UPDATE github_projects SET selected=?,custom_title=?,custom_desc=?,detail_desc=?,custom_tags=?,custom_link=?,images=?,logo=?,status=?,sort_order=?,group_name=?,group_desc=?,updated_at=datetime('now') WHERE repo_id=?`,
     [sel, b.custom_title || null, b.custom_desc || null, b.detail_desc || null, tagsJson,
      b.custom_link || null, JSON.stringify(images), logo, b.status || 'completed',
-     parseInt(b.sort_order) || row.sort_order || 0, repoId]
+     parseInt(b.sort_order) || row.sort_order || 0, keep(b.group_name, row.group_name), keep(b.group_desc, row.group_desc), repoId]
   );
   res.json({ success: true, images });
 });
@@ -1543,10 +1593,33 @@ async function sendNotificationEmail(to, subject, htmlContent) {
 
 // ==================== CUSTOMER AUTH ROUTES ====================
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Ohne <>",;: usw., damit weder HTML noch zweite Empfänger in eine Mail rutschen.
+const EMAIL_RE = /^[^\s@<>"(),;:\\[\]]+@[^\s@<>"'(),;:\\[\]]+\.[^\s@<>"'(),;:\\[\]]{2,}$/;
 
-app.post('/api/customer/register', async (req, res) => {
-  const { email, password, phone, name, company } = req.body;
+// ── Rate-Limit für öffentliche Formulare, die Mails auslösen ──
+// Je IP, je Zieladresse und insgesamt (die IP allein lässt sich fälschen).
+const HOUR = 60 * 60 * 1000;
+const formHits = new Map(); // Schlüssel -> Zeitstempel
+function recentHits(key, windowMs) {
+  const list = (formHits.get(key) || []).filter(t => Date.now() - t < windowMs);
+  if (list.length) formHits.set(key, list); else formHits.delete(key);
+  return list;
+}
+function formRateLimit(req, res, next) {
+  const mail = String(req.body?.email || '').trim().toLowerCase().slice(0, 160);
+  const limits = [[`ip:${clientIp(req) || 'unknown'}`, 8, HOUR], ['all', 40, HOUR]];
+  if (mail) limits.push([`mail:${mail}`, 4, 24 * HOUR]);
+  if (limits.some(([key, max, windowMs]) => recentHits(key, windowMs).length >= max)) {
+    return res.status(429).json({ error: 'Zu viele Anfragen. Bitte später erneut versuchen oder direkt eine E-Mail schreiben.' });
+  }
+  limits.forEach(([key]) => formHits.set(key, [...(formHits.get(key) || []), Date.now()]));
+  next();
+}
+setInterval(() => [...formHits.keys()].forEach(key => recentHits(key, 24 * HOUR)), HOUR).unref();
+
+app.post('/api/customer/register', formRateLimit, async (req, res) => {
+  const { email, password, phone, company } = req.body;
+  const name = String(req.body.name || '').slice(0, 80);
 
   if (!email || !password) {
     return res.status(400).json({ error: 'E-Mail und Passwort sind erforderlich' });
@@ -1651,14 +1724,18 @@ app.get('/api/customer/magic/:token', (req, res) => {
 
 // Öffentliche Projektanfrage OHNE Pflicht-Registrierung. Legt bei Bedarf einen
 // Kunden an und schickt einen Magic-Link für den Portal-Zugang.
-app.post('/api/requests/public', (req, res) => {
-  const { email, name, phone, company, projectType, budget, timeline, description } = req.body;
+app.post('/api/requests/public', formRateLimit, (req, res) => {
+  const { email, phone, company, projectType, budget, timeline, description } = req.body;
+  const name = String(req.body.name || '').slice(0, 80);
 
   if (!email || !EMAIL_RE.test(String(email))) {
     return res.status(400).json({ error: 'Bitte eine gültige E-Mail-Adresse angeben.' });
   }
   if (!projectType || !description || !String(description).trim()) {
     return res.status(400).json({ error: 'Bitte Projektart und Beschreibung ausfüllen.' });
+  }
+  if (!budget || !timeline) {
+    return res.status(400).json({ error: 'Bitte Budget und Zeitrahmen angeben.' });
   }
 
   const mail = String(email).toLowerCase();
@@ -1680,7 +1757,7 @@ app.post('/api/requests/public', (req, res) => {
 
   const reqResult = dbRun(
     'INSERT INTO project_requests (customer_id, project_type, budget, timeline, description) VALUES (?, ?, ?, ?, ?)',
-    [customerId, projectType, budget || null, timeline || null, description]
+    [customerId, projectType, budget, timeline, description]
   );
   logActivity('request_received', `Neue Anfrage von ${name || mail} (${projectType})`, 'request', reqResult.lastInsertRowid);
 
@@ -1754,6 +1831,10 @@ const esc = s => String(s || '').replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&g
 
 app.post('/api/requests', requireCustomerAuth, (req, res) => {
   const { projectType, budget, timeline, description } = req.body;
+
+  if (!projectType || !budget || !timeline) {
+    return res.status(400).json({ error: 'Bitte Projektart, Budget und Zeitrahmen angeben.' });
+  }
 
   const result = dbRun(
     'INSERT INTO project_requests (customer_id, project_type, budget, timeline, description) VALUES (?, ?, ?, ?, ?)',
@@ -1949,7 +2030,16 @@ app.get('/api/requests/:id/messages', (req, res) => {
   res.json(messages);
 });
 
-app.post('/api/requests/:id/messages', requestUpload.single('file'), (req, res) => {
+// Vor dem Upload prüfen, sonst landen Dateien von Unbefugten trotz 401 auf der Platte.
+function requireRequestAccess(req, res, next) {
+  if (req.session.authenticated) return next();
+  if (!req.session.customerId) return res.status(401).json({ error: 'Unauthorized' });
+  const own = dbGet('SELECT id FROM project_requests WHERE id = ? AND customer_id = ?', [parseInt(req.params.id), req.session.customerId]);
+  if (!own) return res.status(403).json({ error: 'Zugriff verweigert' });
+  next();
+}
+
+app.post('/api/requests/:id/messages', requireRequestAccess, requestUpload.single('file'), (req, res) => {
   const requestId = parseInt(req.params.id);
   const { content } = req.body;
 
@@ -1987,7 +2077,7 @@ app.post('/api/requests/:id/messages', requestUpload.single('file'), (req, res) 
     // Antwort des Admins → Kunde per E-Mail benachrichtigen.
     const r = dbGet('SELECT c.email, c.name FROM project_requests pr LEFT JOIN customers c ON c.id = pr.customer_id WHERE pr.id = ?', [requestId]);
     if (r?.email) {
-      const base = (dbGet("SELECT value FROM settings WHERE key='site_url'")?.value || 'https://mas0n1x.online').replace(/\/$/, '');
+      const base = (dbGet("SELECT value FROM settings WHERE key='site_url'")?.value || SITE_URL).replace(/\/$/, '');
       sendNotificationEmail(r.email, 'Neue Antwort zu deiner Projektanfrage',
         `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#111;color:#fff;">
            <h2 style="color:#00ff88;">Neue Nachricht</h2>
@@ -2138,7 +2228,7 @@ app.delete('/api/customers/:id', requireAuth, (req, res) => {
 
 // ==================== DASHBOARD API ====================
 app.get('/api/dashboard', requireAuth, (req, res) => {
-  const projects = dbAll('SELECT COUNT(*) as count FROM projects')[0].count;
+  const projects = dbAll('SELECT COUNT(*) as count FROM github_projects WHERE selected = 1')[0].count;
   const customers = dbAll('SELECT COUNT(*) as count FROM customers')[0].count;
   const openRequests = dbAll("SELECT COUNT(*) as count FROM project_requests WHERE status IN ('new', 'in_progress', 'waiting')")[0].count;
   const invoices = dbAll('SELECT COUNT(*) as count FROM invoices')[0].count;
@@ -2209,7 +2299,7 @@ app.post('/api/invoices', requireAuth, (req, res) => {
   if (cid) {
     const cust = dbGet('SELECT email, name FROM customers WHERE id = ?', [cid]);
     if (cust?.email) {
-      const base = (dbGet("SELECT value FROM settings WHERE key='site_url'")?.value || 'https://mas0n1x.online').replace(/\/$/, '');
+      const base = (dbGet("SELECT value FROM settings WHERE key='site_url'")?.value || SITE_URL).replace(/\/$/, '');
       const totalStr = Number(total || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 });
       const payBtn = payment_link
         ? `<p><a href="${esc(payment_link)}" style="display:inline-block;background:#00ff88;color:#000;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Jetzt bezahlen →</a></p>`
@@ -2444,6 +2534,28 @@ app.get('/api/admin/analytics', requireAuth, (req, res) => {
 
 // ==================== FAQ API ====================
 // ==================== APPOINTMENTS API ====================
+// Nur künftige Termine bis BOOKING_DAYS im Voraus und nur angebotene Uhrzeiten.
+// Gerechnet wird in deutscher Zeit, der Container läuft auf UTC.
+const BOOKING_DAYS = 90;
+const BOOKING_SLOTS = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
+const CUSTOMER_SLOTS = ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00'];
+function openSlots(date, slots) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return [];
+  const day = new Date(`${date}T12:00:00Z`);
+  if (isNaN(day) || day.toISOString().slice(0, 10) !== date) return []; // z. B. 31. Februar
+  const now = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }); // "JJJJ-MM-TT hh:mm:ss"
+  const today = now.slice(0, 10);
+  const last = new Date(Date.parse(`${today}T12:00:00Z`) + BOOKING_DAYS * 24 * HOUR).toISOString().slice(0, 10);
+  if (date < today || date > last) return [];
+  return date === today ? slots.filter(t => t > now.slice(11, 16)) : slots;
+}
+const APPOINTMENT_TYPES = ['consultation', 'project-discussion', 'support', 'other'];
+// Kundentermine zusätzlich nur werktags
+function customerSlots(date) {
+  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return weekday === 0 || weekday === 6 ? [] : openSlots(date, CUSTOMER_SLOTS);
+}
+
 // Customer: Get available time slots
 app.get('/api/appointments/available', (req, res) => {
   const { date } = req.query;
@@ -2462,17 +2574,18 @@ app.get('/api/appointments/available', (req, res) => {
   ).map(b => b.time_slot);
   const taken = new Set([...bookedSlots, ...bookingSlots]);
 
-  const allSlots = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
-  const availableSlots = allSlots.filter(slot => !taken.has(slot));
+  const availableSlots = openSlots(date, BOOKING_SLOTS).filter(slot => !taken.has(slot));
 
   res.json(availableSlots);
 });
 
 // Oeffentliche Erstgespraech-Buchung (kein Konto noetig)
-app.post('/api/booking', (req, res) => {
-  const { name, email, date, time_slot, message } = req.body;
+app.post('/api/booking', formRateLimit, (req, res) => {
+  const { email, date, time_slot, message } = req.body;
+  const name = String(req.body.name || '').slice(0, 80);
   if (!name || !email || !date || !time_slot) return res.status(400).json({ error: 'Name, E-Mail, Datum und Uhrzeit sind erforderlich.' });
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Bitte eine gueltige E-Mail angeben.' });
+  if (!EMAIL_RE.test(String(email))) return res.status(400).json({ error: 'Bitte eine gültige E-Mail angeben.' });
+  if (!openSlots(date, BOOKING_SLOTS).includes(time_slot)) return res.status(400).json({ error: 'Diese Zeit ist nicht buchbar. Bitte wähle einen anderen Termin.' });
   const takenA = dbGet("SELECT 1 AS x FROM appointments WHERE date = ? AND time_slot = ? AND status != 'cancelled'", [date, time_slot]);
   const takenB = dbGet("SELECT 1 AS x FROM bookings WHERE date = ? AND time_slot = ? AND status != 'abgelehnt'", [date, time_slot]);
   if (takenA || takenB) return res.status(409).json({ error: 'Dieser Termin ist leider schon vergeben.' });
@@ -2514,10 +2627,17 @@ app.post('/api/appointments', requireCustomerAuth, (req, res) => {
     return res.status(400).json({ error: 'Datum und Uhrzeit erforderlich' });
   }
 
-  // Check if slot is still available
+  if (type && !APPOINTMENT_TYPES.includes(type)) {
+    return res.status(400).json({ error: 'Unbekannte Terminart.' });
+  }
+  if (!customerSlots(date).includes(time_slot)) {
+    return res.status(400).json({ error: 'Diese Zeit ist nicht buchbar. Bitte wähle einen anderen Termin.' });
+  }
+
+  // Check if slot is still available (auch gegen öffentliche Buchungen)
   const existing = dbGet(
-    'SELECT id FROM appointments WHERE date = ? AND time_slot = ? AND status != ?',
-    [date, time_slot, 'cancelled']
+    "SELECT id FROM appointments WHERE date = ? AND time_slot = ? AND status != 'cancelled' UNION SELECT id FROM bookings WHERE date = ? AND time_slot = ? AND status != 'abgelehnt'",
+    [date, time_slot, date, time_slot]
   );
 
   if (existing) {
@@ -2538,11 +2658,11 @@ app.post('/api/appointments', requireCustomerAuth, (req, res) => {
     'Neuer Terminwunsch',
     `
       <h2>Neuer Terminwunsch</h2>
-      <p><strong>Kunde:</strong> ${customerName} (${customer?.email})</p>
+      <p><strong>Kunde:</strong> ${esc(customerName)} (${esc(customer?.email)})</p>
       <p><strong>Datum:</strong> ${date}</p>
       <p><strong>Uhrzeit:</strong> ${time_slot}</p>
-      <p><strong>Art:</strong> ${type || 'Beratungsgespräch'}</p>
-      ${notes ? `<p><strong>Notizen:</strong> ${notes}</p>` : ''}
+      <p><strong>Art:</strong> ${esc(type || 'Beratungsgespräch')}</p>
+      ${notes ? `<p><strong>Notizen:</strong> ${esc(notes)}</p>` : ''}
       <p><a href="${process.env.BASE_URL || 'http://localhost:3000'}/admin/">Im Admin-Panel ansehen</a></p>
     `
   );
@@ -2558,26 +2678,15 @@ app.get('/api/customer/appointments/slots', requireCustomerAuth, (req, res) => {
     return res.status(400).json({ error: 'Datum erforderlich' });
   }
 
-  // Define available time slots (business hours)
-  const allSlots = [
-    '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-    '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00'
-  ];
-
   // Get already booked slots for this date
   const bookedSlots = dbAll(
     "SELECT time_slot FROM appointments WHERE date = ? AND status != 'cancelled'",
     [date]
+  ).concat(dbAll("SELECT time_slot FROM bookings WHERE date = ? AND status != 'abgelehnt'", [date])
   ).map(a => a.time_slot);
 
-  // Check if it's a weekend (Saturday = 6, Sunday = 0)
-  const dayOfWeek = new Date(date).getDay();
-  if (dayOfWeek === 0 || dayOfWeek === 6) {
-    return res.json([]); // No slots on weekends
-  }
-
   // Return slots with availability status
-  const slots = allSlots.map(time => ({
+  const slots = customerSlots(date).map(time => ({
     time,
     available: !bookedSlots.includes(time)
   }));
@@ -2740,51 +2849,9 @@ app.delete('/api/admin/documents/:id', requireAuth, (req, res) => {
   res.json({ success: true });
 });
 
-// ==================== AUTOMATED BACKUPS ====================
-// Schedule automatic backups (runs on server start and can be triggered)
-let lastBackupDate = null;
+// ==================== AUTOMATIK ====================
+// Backups laufen ausschließlich über checkAutoBackup() weiter unten.
 let lastPaymentReminderDate = null;
-
-async function performAutomaticBackup() {
-  const backupEnabled = dbGet('SELECT value FROM settings WHERE key = ?', ['backup_enabled'])?.value;
-  if (backupEnabled !== 'true') return;
-
-  const backupDir = path.join(__dirname, '..', 'backups');
-  if (!fs.existsSync(backupDir)) {
-    fs.mkdirSync(backupDir, { recursive: true });
-  }
-
-  const timestamp = new Date().toISOString().split('T')[0];
-  const backupPath = path.join(backupDir, `backup-auto-${timestamp}.db`);
-
-  // Only backup once per day
-  if (lastBackupDate === timestamp) return;
-
-  try {
-    const data = db.export();
-    const buffer = Buffer.from(data);
-    fs.writeFileSync(backupPath, buffer);
-    lastBackupDate = timestamp;
-
-    // Log backup
-    dbRun(
-      'INSERT INTO backup_logs (filename, size, type) VALUES (?, ?, ?)',
-      [`backup-auto-${timestamp}.db`, buffer.length, 'automatic']
-    );
-
-    // Keep only last 7 automatic backups
-    const files = fs.readdirSync(backupDir).filter(f => f.startsWith('backup-auto-'));
-    if (files.length > 7) {
-      files.sort().slice(0, files.length - 7).forEach(f => {
-        fs.unlinkSync(path.join(backupDir, f));
-      });
-    }
-
-    console.log(`Automatic backup created: ${backupPath}`);
-  } catch (e) {
-    console.error('Automatic backup failed:', e);
-  }
-}
 
 // Check and send payment reminders daily
 async function checkPaymentReminders() {
@@ -2814,9 +2881,6 @@ async function checkPaymentReminders() {
     console.error('Payment reminder check failed:', e);
   }
 }
-
-// Run backup check every hour
-setInterval(performAutomaticBackup, 60 * 60 * 1000);
 
 // Run payment reminder check every 6 hours
 setInterval(checkPaymentReminders, 6 * 60 * 60 * 1000);
@@ -3042,7 +3106,7 @@ async function sendWelcomeEmail(customer) {
       <div style="text-align: center; margin-bottom: 30px;">
         <h1 style="color: #00ff88;">Willkommen!</h1>
       </div>
-      <p>Hallo${customer.name ? ` ${customer.name}` : ''},</p>
+      <p>Hallo${customer.name ? ` ${esc(customer.name)}` : ''},</p>
       <p>vielen Dank für Ihre Registrierung! Ihr Konto wurde erfolgreich erstellt.</p>
       <p>Sie können sich jetzt im <a href="${settings.site_url || 'http://localhost:3000'}/kunde" style="color: #00ff88;">Kundenportal</a> anmelden und Ihre Projektanfragen verwalten.</p>
       <hr style="border: 1px solid #333; margin: 30px 0;">
@@ -3245,35 +3309,47 @@ app.delete('/api/admin/backups/:filename', requireAuth, (req, res) => {
 });
 
 // Restore from backup
-app.post('/api/admin/restore/:filename', requireAuth, (req, res) => {
-  const backupDir = path.join(__dirname, '..', 'backups');
-  // path.basename verhindert Path-Traversal (z.B. ../../data/portfolio.db) über den Routenparameter.
+app.post('/api/admin/restore/:filename', requireAuth, async (req, res) => {
   const safeName = path.basename(req.params.filename || '');
-  const backupPath = path.join(backupDir, safeName);
-
-  if (!fs.existsSync(backupPath)) {
+  const backupPath = path.join(__dirname, '..', 'backups', safeName);
+  if (!safeName.endsWith('.db') || !fs.existsSync(backupPath)) {
     return res.status(404).json({ error: 'Backup nicht gefunden' });
   }
 
   try {
-    // Create a backup of current state first
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const preRestoreBackup = `backup-pre-restore-${timestamp}.db`;
-    const currentData = db.export();
-    fs.writeFileSync(path.join(backupDir, preRestoreBackup), Buffer.from(currentData));
+    const SQL = await initSqlJs();
+    const buffer = fs.readFileSync(backupPath);
+    let restored;
+    try {
+      restored = new SQL.Database(buffer);
+      if (!restored.exec('SELECT password_hash FROM admin WHERE id = 1').length) throw new Error('kein Admin');
+      restored.exec('SELECT key FROM settings LIMIT 1');
+    } catch (e) {
+      return res.status(400).json({ error: 'Die Datei ist keine gültige Portfolio-Datenbank.' });
+    }
 
-    // Load backup
-    const fileBuffer = fs.readFileSync(backupPath);
-    const SQL = require('sql.js');
-    // Note: This would require reinitializing - in production, you'd restart the server
-    res.json({
-      success: true,
-      message: 'Backup geladen. Bitte Server neu starten um Änderungen zu übernehmen.',
-      preRestoreBackup
-    });
+    // Aktuellen Stand sichern, dann die laufende Datenbank austauschen.
+    const { filename: preRestoreBackup } = createBackup('pre-restore');
+    db.close();
+    db = restored;
+    saveDatabase();
+    await initDatabase(); // zieht bei älteren Ständen fehlende Tabellen und Spalten nach
+    restored.close();
+
+    logActivity('backup_restored', `Backup wiederhergestellt: ${safeName}`);
+    res.json({ success: true, message: 'Backup wiederhergestellt.', preRestoreBackup });
   } catch (e) {
-    res.status(500).json({ error: 'Wiederherstellung fehlgeschlagen: ' + e.message });
+    console.error('Restore:', e);
+    res.status(500).json({ error: 'Wiederherstellung fehlgeschlagen.' });
   }
+});
+
+// Fehler als JSON ohne Stacktrace und Serverpfade
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = err.status || err.statusCode || (err.name === 'MulterError' ? 400 : 500);
+  if (status >= 500) console.error(err);
+  res.status(status).json({ error: status >= 500 ? 'Interner Serverfehler' : err.message });
 });
 
 // Start server after database is initialized

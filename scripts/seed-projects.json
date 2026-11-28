@@ -1,0 +1,352 @@
+[
+  {
+    "fn": "LawNet-Team/LawNet",
+    "title": "LawNet",
+    "groupDesc": "Das Ökosystem für Behörden-Roleplay auf FiveM: CAD/MDT, Personal, Leitstelle, Karte, Prüfung und Shop in einer Plattform.",
+    "status": "completed",
+    "link": "https://demo.lawnet.sale",
+    "tags": [
+      "Node.js",
+      "Express",
+      "SQLite",
+      "WebSocket",
+      "CAD/MDT",
+      "Multi-Tenant"
+    ],
+    "desc": "Digitales Aktenverwaltungssystem (CAD/MDT) für Behörden-Roleplay — Bürger, Fahrzeuge, Strafakten, Einsatzberichte, Gewerbe und ein Live-Strafrechner.",
+    "detail": "Kern des LawNet-Ökosystems. Vanilla-SPA auf Node/Express/SQLite, mandantenfähig (eine Instanz, eine Datenbank pro Kunde), versionierte Migrationen, RBAC mit über 64 Rechten und Auto-Backups. Akten- und Berichtsgeneratoren mit kollaborativen Echtzeit-Sessions über WebSocket. Im produktiven Einsatz bei zwei RP-Servern mit zusammen über 2.300 Spielern.",
+    "images": [
+      "pf-lawnet-1.png",
+      "pf-lawnet-2.png",
+      "pf-lawnet-3.png",
+      "pf-lawnet-4.png",
+      "pf-lawnet-5.png"
+    ]
+  },
+  {
+    "fn": "LawNet-Team/PersoNet",
+    "title": "PersoNet",
+    "group": "LawNet",
+    "status": "completed",
+    "link": "https://demo-personet.lawnet.sale",
+    "tags": [
+      "React",
+      "TypeScript",
+      "Prisma",
+      "Discord OAuth",
+      "Socket.IO"
+    ],
+    "desc": "Personalverwaltung für Roleplay-Behörden — Mitarbeiter, Ränge, Units, Schichten, Bewerbungs- und Sanktions-Workflow, mit Discord-Sync.",
+    "detail": "React/TypeScript + Express + Prisma. Rollen- und Rechtesystem, Academy-Modul, Dienstzeit-Tracking über die FiveM-API, Leitstellen-Bonus-Abrechnung. Die RP-spezifischen Erweiterungen (SWAT, Detectives, Asservate, Interne Ermittlungen …) sind modular echt abschaltbar. Live bei Corleone City.",
+    "images": [
+      "pf-personet-1.png",
+      "pf-personet-2.png",
+      "pf-personet-3.png",
+      "pf-personet-4.png",
+      "pf-personet-5.png"
+    ]
+  },
+  {
+    "fn": "LawNet-Team/SaleNet",
+    "title": "SaleNet",
+    "group": "LawNet",
+    "status": "completed",
+    "link": "https://lawnet.sale",
+    "tags": [
+      "Node.js",
+      "Stripe",
+      "SQLite",
+      "SaaS",
+      "Affiliate"
+    ],
+    "desc": "Shop- und Kundenportal für das LawNet-Ökosystem — Stripe-Checkout, Lizenzverwaltung, Affiliate-System, Onboarding-Mails und Admin-Dashboard.",
+    "detail": "Node/Express/SQLite. Stripe-Live-Checkout mit vollem Abo-Lebenszyklus (Kündigung, Fehlzahlung, Verlängerung, Idempotenz), Rechnungs- und Vertragslogik nach deutschem Recht inkl. Kleinunternehmerregelung, Discord-Support-Bot-Anbindung und Wartungsmodus mit IP-Whitelist.",
+    "images": [
+      "pf-salenet-1.png",
+      "pf-salenet-2.png",
+      "pf-salenet-3.png",
+      "pf-salenet-4.png",
+      "pf-salenet-5.png"
+    ]
+  },
+  {
+    "fn": "LawNet-Team/DispatchNet",
+    "title": "DispatchNet",
+    "group": "LawNet",
+    "status": "completed",
+    "link": "https://lawnet.sale",
+    "tags": [
+      "Next.js",
+      "TypeScript",
+      "Socket.IO",
+      "Discord OAuth"
+    ],
+    "desc": "Live-Leitstelle für FiveM-LSPD — Streifeneinteilung in Echtzeit, Status-Codes, Einheiten je Revier und automatische Dienstzeiterfassung.",
+    "detail": "React/TypeScript + Express + Prisma, socket-basiertes Live-Board. Streifen je Polizeirevier per Drag-and-drop, Status-Codes, FiveM-Presence-Poller für die Dienstzeit, Officer-Dienstzeit-Ranking. Discord-OAuth mit rollenbasiertem Zugriff.",
+    "images": [
+      "pf-dispatchnet-1.png",
+      "pf-dispatchnet-2.png",
+      "pf-dispatchnet-3.png",
+      "pf-dispatchnet-4.png",
+      "pf-dispatchnet-5.png"
+    ]
+  },
+  {
+    "fn": "LawNet-Team/MapNet",
+    "title": "MapNet",
+    "group": "LawNet",
+    "status": "completed",
+    "link": "https://demo-mapnet.lawnet.sale",
+    "tags": [
+      "Leaflet",
+      "Node.js",
+      "WebSocket"
+    ],
+    "desc": "Interaktive Ortskunde-Karte fürs Police Department — Bezirke, Marker und Routen mit Echtzeit-Persistenz, plus Ortskunde-Prüfung für Azubis.",
+    "detail": "Geteilte Leaflet-Karte auf Node/Express. Schreibzugriff per Token-Auth abgesichert, versteckte Prüfungspunkte serverseitig maskiert. Bezirke und Marker werden live für alle Bearbeiter synchronisiert.",
+    "images": [
+      "pf-mapnet-1.jpg",
+      "pf-mapnet-2.jpg",
+      "pf-mapnet-3.jpg",
+      "pf-mapnet-4.jpg"
+    ]
+  },
+  {
+    "fn": "LawNet-Team/AzubiNet",
+    "title": "AzubiNet",
+    "group": "LawNet",
+    "status": "completed",
+    "link": "https://demo-azubinet.lawnet.sale",
+    "tags": [
+      "React",
+      "TypeScript",
+      "Socket.IO"
+    ],
+    "desc": "Prüfungsplattform für Ausbilder und Azubis — Prüfungen erstellen, Live-Monitor, Auto-Bewertung, Ergebnis-Historie.",
+    "detail": "React/TypeScript mit Live-Monitor über Socket.IO. Auto-Bewertung für Multiple-Choice, Lückentext und Zuordnung, Fortschritts-Tracking pro Azubi, Gruppen-Zuweisung und geplante PDF-Zertifikate mit öffentlicher Verifikation.",
+    "images": [
+      "pf-azubinet-1.png",
+      "pf-azubinet-2.png",
+      "pf-azubinet-3.png",
+      "pf-azubinet-4.png",
+      "pf-azubinet-5.png"
+    ]
+  },
+  {
+    "fn": "LawNet-Team/MedNet",
+    "title": "MedNet",
+    "group": "LawNet",
+    "status": "completed",
+    "link": "https://demo-mednet.lawnet.sale",
+    "tags": [
+      "React",
+      "TypeScript",
+      "Prisma"
+    ],
+    "desc": "Medic-Management: Patientenakten, Einsätze, Diagnosen und Krankenhausaufnahmen.",
+    "detail": "Das Medizin- und Rettungsdienstmodul des Ökosystems. Es verwaltet Patientenakten mit Behandlungshistorie, Einsätze mit Medic-Zuweisung, den Krankenhausbetrieb mit Zimmern, Aufnahmen und Warteliste und ein vorlagenbasiertes Diagnose-System.",
+    "images": [
+      "pf-mednet-1.jpg",
+      "pf-mednet-2.jpg",
+      "pf-mednet-3.jpg",
+      "pf-mednet-4.jpg",
+      "pf-mednet-5.jpg"
+    ]
+  },
+  {
+    "fn": "LawNet-Team/CarNet",
+    "title": "CarNet",
+    "group": "LawNet",
+    "status": "completed",
+    "link": "https://demo-carnet.lawnet.sale",
+    "tags": [
+      "Next.js",
+      "TypeScript",
+      "Prisma"
+    ],
+    "desc": "Autohaus- und Vermietungsverwaltung: Fuhrpark, Kunden, Preislisten.",
+    "detail": "Eine eigenständige Webanwendung für Autohändler und Vermieter: Dashboard mit Statistiken, Kundenakten mit Vermietungshistorie, Fuhrpark mit Statusfiltern, Vermietung und Rückgabe, Wartungsplanung und Preislisten.",
+    "images": [
+      "pf-carnet-1.jpg",
+      "pf-carnet-2.jpg",
+      "pf-carnet-3.jpg",
+      "pf-carnet-4.jpg",
+      "pf-carnet-5.jpg"
+    ]
+  },
+  {
+    "fn": "LawNet-Team/AnwaltNet",
+    "title": "AnwaltNet",
+    "group": "LawNet",
+    "status": "completed",
+    "link": "https://demo-anwaltnet.lawnet.sale",
+    "tags": [
+      "Next.js",
+      "TypeScript",
+      "Prisma"
+    ],
+    "desc": "Kanzleiverwaltung: Fallakten mit Revisionssystem, Mandanten, Terminkalender.",
+    "detail": "Ein Verwaltungssystem für Kanzleien im Roleplay: Fallakten mit Revisionssystem (Snapshot, Diff, Rollback), Mandanten, Kanzlei-Rollen und Berechtigungen, Terminkalender und Dokumentvorlagen mit PDF-Export.",
+    "images": [
+      "pf-anwaltnet-1.jpg",
+      "pf-anwaltnet-2.jpg",
+      "pf-anwaltnet-3.jpg",
+      "pf-anwaltnet-4.jpg",
+      "pf-anwaltnet-5.jpg"
+    ]
+  },
+  {
+    "fn": "LawNet-Team/TowNet",
+    "title": "TowNet",
+    "group": "LawNet",
+    "status": "completed",
+    "link": "https://demo-townet.lawnet.sale",
+    "tags": [
+      "Next.js",
+      "TypeScript",
+      "Prisma"
+    ],
+    "desc": "Abschlepp-Dokumentation in unter 60 Sekunden.",
+    "detail": "Ein reines Web-Tool zur Dokumentation von Abschleppvorgängen. Ziel ist, einen Vorgang in unter 60 Sekunden zu erfassen: Kennzeichen-Autocomplete, Schnellauswahl und Fotos per Drag and Drop.",
+    "images": [
+      "pf-townet-1.jpg",
+      "pf-townet-2.jpg",
+      "pf-townet-3.jpg",
+      "pf-townet-4.jpg",
+      "pf-townet-5.jpg"
+    ]
+  },
+  {
+    "fn": "Mas0n1x/Jarvis",
+    "title": "Jarvis",
+    "status": "in_progress",
+    "link": "",
+    "tags": [
+      "Python",
+      "FastAPI",
+      "LLM",
+      "Whisper",
+      "React",
+      "WebSocket"
+    ],
+    "desc": "Lokaler, sprachgesteuerter KI-Assistent mit futuristischem HUD — Wake-Word, STT, LLM, TTS und Tool-Calling, komplett offline.",
+    "detail": "FastAPI-Gateway mit EventBus-Architektur (Ports & Adapters). faster-whisper für die Spracherkennung, Ollama/Qwen als lokales LLM, Piper/Edge-TTS für die Ausgabe, Porcupine als Wake-Word. React-HUD im FUI-Stil. Läuft vollständig auf eigener Hardware (RTX 3060), Priorität liegt auf niedriger Latenz und lokaler Verarbeitung.",
+    "images": [
+      "pf-jarvis-1.png",
+      "pf-jarvis-2.png",
+      "pf-jarvis-3.png"
+    ]
+  },
+  {
+    "fn": "Mas0n1x/aurora",
+    "title": "Aurora",
+    "status": "completed",
+    "link": "",
+    "tags": [
+      "Go",
+      "SQLite",
+      "Self-Hosted"
+    ],
+    "desc": "Self-Hosted Cloud als einzelnes Go-Binary für den Raspberry Pi.",
+    "detail": "Eine eigene Cloud für Dateien und Freigaben, als einzelnes Go-Binary mit eingebettetem Frontend. 22 interne Module, SQLite im WAL-Modus, Jobs im Prozess statt Redis und Volltextsuche ohne Suchcluster. Bewusst ressourcenschonend, damit sie auf einem Raspberry Pi dauerhaft läuft.",
+    "images": [
+      "pf-aurora-2.jpg",
+      "pf-aurora-1.jpg",
+      "pf-aurora-3.jpg",
+      "pf-aurora-4.jpg"
+    ]
+  },
+  {
+    "fn": "Mas0n1x/homelab-dashboard",
+    "title": "Homelab-Dashboard",
+    "status": "completed",
+    "link": "",
+    "tags": [
+      "TypeScript",
+      "Docker",
+      "WebSocket"
+    ],
+    "desc": "Steuerzentrale für mein Homelab: Container, Monitoring und Backups.",
+    "detail": "Die Steuerzentrale für meine eigene Infrastruktur: Container-Verwaltung, Live-Konsole, Monitoring, Alarmierung und Backups an einem Ort. Ein Agent auf dem Server nimmt Befehle per Token-gesicherter REST- und WebSocket-Schnittstelle entgegen.",
+    "images": [
+      "pf-homelab-1.jpg",
+      "pf-homelab-2.jpg",
+      "pf-homelab-3.jpg",
+      "pf-homelab-4.jpg"
+    ]
+  },
+  {
+    "fn": "LawNet-Team/WebNet",
+    "title": "WebNet",
+    "status": "completed",
+    "link": "",
+    "tags": [
+      "Laravel 11",
+      "Tailwind",
+      "Alpine.js"
+    ],
+    "desc": "Website-Template für FiveM-Server mit eigenem Admin-Panel.",
+    "detail": "Ein Website-Template für FiveM-Roleplay-Server auf Basis von Laravel 11, Tailwind und Alpine.js. Das eigene Admin-Panel verwaltet News, Team, Galerie mit Lightbox, Regelwerk, Benutzer und den Server-Status. Gedacht für Communities, die schnell eine saubere Webseite brauchen.",
+    "images": []
+  },
+  {
+    "fn": "Mas0n1x/AMO",
+    "title": "AMO",
+    "status": "in_progress",
+    "link": "https://amo.singles",
+    "tags": [
+      "Expo",
+      "React Native",
+      "WebRTC",
+      "TypeScript"
+    ],
+    "desc": "Cross-Platform-App für iOS, Android und Web mit WebRTC-Anrufen.",
+    "detail": "Eine App aus einer einzigen Codebase für iOS, Android und den Browser (Expo, React Native, react-native-web). Anrufe laufen über WebRTC mit eigenem TURN-Server. API, App und ein gemeinsames Paket liegen in einem npm-Workspace, dessen Zod-Schemas für beide Seiten die einzige Wahrheit sind.",
+    "images": [
+      "pf-amo-1.jpg",
+      "pf-amo-2.jpg",
+      "pf-amo-3.jpg"
+    ]
+  },
+  {
+    "fn": "Mas0n1x/ProductivityTracker",
+    "title": "ProductivityTracker",
+    "status": "completed",
+    "link": "",
+    "tags": [
+      "Electron",
+      "JavaScript",
+      "Kanban",
+      "Gamification"
+    ],
+    "desc": "Visueller Produktivitäts-Tracker als Desktop-App — Kanban-Board, Pomodoro mit Kaffeetassen-Timer, Fokus-Modus, XP und Streaks.",
+    "detail": "Electron-Desktop-App. Drag-and-drop-Kanban (Backlog/In Arbeit/Erledigt), Pomodoro- und Ist-Zeit-Timer mit Soll-Ist-Vergleich, Tagesziel, Level-System mit XP und Serien, Statistik- und Projektauswertung. Optionaler Cloud-Sync über eine separate Web-Plattform.",
+    "images": [
+      "pf-productivity-1.png",
+      "pf-productivity-2.png",
+      "pf-productivity-3.png",
+      "pf-productivity-4.png",
+      "pf-productivity-5.png"
+    ]
+  },
+  {
+    "fn": "Mas0n1x/passwort-manager",
+    "title": "Passwort-Manager",
+    "status": "completed",
+    "link": "",
+    "tags": [
+      "Electron",
+      "AES-256",
+      "Security"
+    ],
+    "desc": "Lokaler Passwort-Manager mit AES-256-Verschlüsselung, Leak-Check und Browser-Integration — Desktop-App, kein Cloud-Zwang.",
+    "detail": "Electron-Desktop-App. Tresor lokal AES-256-verschlüsselt, Master-Passwort, Passwort-Generator, Leak-Check gegen bekannte Datenlecks, Kategorien und Favoriten, Ablauf-Warnungen, Browser-Erweiterung zum Autofill. Zusätzliche Sicherheits-Heuristiken für schwache und wiederverwendete Passwörter.",
+    "images": [
+      "pf-passwort-1.png",
+      "pf-passwort-2.png",
+      "pf-passwort-3.png",
+      "pf-passwort-4.png",
+      "pf-passwort-5.png"
+    ]
+  }
+]

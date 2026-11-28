@@ -534,7 +534,7 @@ function getProjectTypeLabel(type) {
     'discord-bot': 'Discord Bot',
     'linux-setup': 'Linux-Setup'
   };
-  return labels[type] || type;
+  return labels[type] || escapeHtml(type);
 }
 
 function getBudgetLabel(budget) {
@@ -544,7 +544,7 @@ function getBudgetLabel(budget) {
     '1000-2500': '1.000€ - 2.500€',
     'ueber-2500': 'Über 2.500€'
   };
-  return labels[budget] || budget;
+  return labels[budget] || escapeHtml(budget);
 }
 
 function getTimelineLabel(timeline) {
@@ -554,7 +554,7 @@ function getTimelineLabel(timeline) {
     '1-monat': '1 Monat',
     'flexibel': 'Flexibel'
   };
-  return labels[timeline] || timeline;
+  return labels[timeline] || escapeHtml(timeline);
 }
 
 function getStatusLabel(status) {
@@ -565,7 +565,7 @@ function getStatusLabel(status) {
     'completed': 'Abgeschlossen',
     'cancelled': 'Abgebrochen'
   };
-  return labels[status] || status;
+  return labels[status] || escapeHtml(status);
 }
 
 // Status-Timeline (Meilensteine) für die Detailansicht.
@@ -606,9 +606,8 @@ function formatDateTime(dateStr) {
 
 function escapeHtml(text) {
   if (!text) return '';
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+  // Auch Anführungszeichen ersetzen: die Ausgabe landet ebenso in Attributen.
+  return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function isDeadlineSoon(deadline) {
@@ -881,7 +880,7 @@ async function loadMyAppointments() {
         </div>
         <div class="appointment-time">
           <svg class="ic"><use href="#fa-clock"></use></svg>
-          <span>${apt.time_slot}</span>
+          <span>${escapeHtml(apt.time_slot)}</span>
         </div>
         <div class="appointment-type">
           <svg class="ic"><use href="#fa-tag"></use></svg>
@@ -1024,11 +1023,11 @@ async function bookAppointment() {
 function getAppointmentTypeLabel(type) {
   const labels = {
     'consultation': 'Beratungsgespräch',
-    'project_discussion': 'Projektbesprechung',
-    'review': 'Review-Meeting',
+    'project-discussion': 'Projektbesprechung',
+    'support': 'Support',
     'other': 'Sonstiges'
   };
-  return labels[type] || type;
+  return labels[type] || escapeHtml(type);
 }
 
 function getAppointmentStatusLabel(status) {
@@ -1038,7 +1037,7 @@ function getAppointmentStatusLabel(status) {
     'cancelled': '<svg class="ic"><use href="#fa-times"></use></svg> Abgesagt',
     'completed': '<svg class="ic"><use href="#fa-check-double"></use></svg> Abgeschlossen'
   };
-  return labels[status] || status;
+  return labels[status] || escapeHtml(status);
 }
 
 // ==================== INIT ====================

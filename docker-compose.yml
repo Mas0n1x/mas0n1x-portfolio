@@ -23,9 +23,14 @@ services:
       # Ein-Klick-Admin-Login aus dem Homelab-Dashboard (dort PORTFOLIO_SSO_SECRET).
       # Mind. 32 Zeichen, leer = abgeschaltet.
       - SSO_SECRET=${SSO_SECRET:-}
+      # Basis-URL für Links in E-Mails, falls in den Einstellungen keine steht
+      - SITE_URL=${SITE_URL:-}
+      # Zusätzliche erlaubte Origins, kommagetrennt (.online und .site sind schon drin)
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}
     volumes:
       - ./data:/app/data
       - ./uploads:/app/uploads
+      - ./backups:/app/backups
     networks:
       - portfolio-network
     extra_hosts:
@@ -68,6 +73,7 @@ services:
       - ./fonts:/usr/share/nginx/html/fonts:ro
       - ./vendor:/usr/share/nginx/html/vendor:ro
       - ./nginx-docker.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx-security-headers.conf:/etc/nginx/snippets/security-headers.conf:ro
     depends_on:
       backend:
         condition: service_healthy

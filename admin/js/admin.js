@@ -177,7 +177,7 @@ function showToast(message, type = 'success') {
   toast.className = `toast ${type}`;
   toast.innerHTML = `
     <svg class="ic"><use href="#fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'exclamation-triangle'}"></use></svg>
-    <span>${message}</span>
+    <span>${escapeHtml(message)}</span>
   `;
   toastContainer.appendChild(toast);
 
@@ -672,7 +672,7 @@ function renderGhRepos() {
         ${isActive?`<div class="gh-ord"><button onclick="ghMove(${r.repo_id},-1)" title="Hoch">↑</button><button onclick="ghMove(${r.repo_id},1)" title="Runter">↓</button></div>`:''}
       </div>
       <div class="gh-desc">${desc}</div>
-      <div class="gh-meta"><span>★ ${r.gh_stars}</span><span>${(r.images||[]).length} Bild(er)</span><span>${escapeHtml(r.owner||'')}</span></div>
+      <div class="gh-meta"><span>★ ${r.gh_stars}</span><span>${(r.images||[]).length} Bild(er)</span>${r.group_name?`<span>Teil von ${escapeHtml(r.group_name)}</span>`:''}<span>${escapeHtml(r.owner||'')}</span></div>
       <div class="gh-card-actions">
         <label class="gh-toggle"><input type="checkbox" ${isActive?'checked':''} onchange="ghToggle(${r.repo_id},this.checked)"><span class="gh-switch"></span>${isActive?(idx>=0?`Aktiv #${idx+1}`:'Aktiv'):'Anzeigen'}</label>
         <button class="gh-edit" onclick="openGhModal(${r.repo_id})"><svg class="ic"><use href="#fa-pen"></use></svg> Bearbeiten</button>
@@ -707,6 +707,8 @@ async function saveGhRepo(r, newFiles) {
   fd.append('detail_desc', r.detail_desc || '');
   fd.append('custom_tags', (r.custom_tags||[]).join(', '));
   fd.append('custom_link', r.custom_link || '');
+  fd.append('group_name', r.group_name || '');
+  fd.append('group_desc', r.group_desc || '');
   fd.append('status', r.status || 'completed');
   fd.append('sort_order', r.sort_order || 0);
   fd.append('existing_images', JSON.stringify(r.images || []));
@@ -736,6 +738,15 @@ function openGhModal(id) {
       </label>
       <label>Link <span class="hint">(überschreibt GitHub-URL)</span>
         <input type="text" id="ghf-link" value="${escAttr(r.custom_link||'')}" placeholder="${escAttr(r.gh_homepage||r.gh_url)}">
+      </label>
+      <label>Teil von <span class="hint">(erscheint als Modul innerhalb dieses Projekts statt einzeln)</span>
+        <select id="ghf-group">
+          <option value="">– eigenständig –</option>
+          ${[...new Set(GH_REPOS.filter(x=>x.selected && !x.group_name && x.repo_id!==r.repo_id).map(x=>x.custom_title||x.name).concat(r.group_name?[r.group_name]:[]))].map(t=>`<option value="${escAttr(t)}" ${r.group_name===t?'selected':''}>${escapeHtml(t)}</option>`).join('')}
+        </select>
+      </label>
+      <label>Ökosystem-Beschreibung <span class="hint">(nur für Hauptprojekte mit Modulen, ersetzt dort die Kurzbeschreibung)</span>
+        <textarea id="ghf-groupdesc">${escapeHtml(r.group_desc||'')}</textarea>
       </label>
       <label>Status
         <select id="ghf-status">
@@ -775,6 +786,8 @@ function openGhModal(id) {
     r.custom_tags = document.getElementById('ghf-tags').value.split(',').map(t=>t.trim()).filter(Boolean);
     r.custom_link = document.getElementById('ghf-link').value.trim();
     r.status = document.getElementById('ghf-status').value;
+    r.group_name = document.getElementById('ghf-group').value;
+    r.group_desc = document.getElementById('ghf-groupdesc').value.trim();
     r.images = GH_DIRTY_IMAGES.slice();
     r.selected = true;
     if (!r.sort_order) r.sort_order = GH_REPOS.filter(x=>x.selected).length;
@@ -1211,12 +1224,12 @@ async function openRequestDetail(id) {
       </div>
       <div class="info-item">
         <div class="info-label">E-Mail</div>
-        <div class="info-value"><a href="mailto:${request.email}" style="color: var(--accent-secondary)">${escapeHtml(request.email)}</a></div>
+        <div class="info-value"><a href="mailto:${escapeHtml(request.email)}" style="color: var(--accent-secondary)">${escapeHtml(request.email)}</a></div>
       </div>
       ${request.phone ? `
         <div class="info-item">
           <div class="info-label">Telefon</div>
-          <div class="info-value"><a href="tel:${request.phone}" style="color: var(--accent-secondary)">${escapeHtml(request.phone)}</a></div>
+          <div class="info-value"><a href="tel:${escapeHtml(request.phone)}" style="color: var(--accent-secondary)">${escapeHtml(request.phone)}</a></div>
         </div>
       ` : ''}
       <div class="info-item">
@@ -1405,7 +1418,7 @@ function getStatusLabel(status) {
     'completed': 'Abgeschlossen',
     'cancelled': 'Abgebrochen'
   };
-  return labels[status] || status;
+  return labels[status] || escapeHtml(status);
 }
 
 function formatDate(dateStr) {
@@ -1522,7 +1535,7 @@ function getProjectTypeLabel(type) {
     'discord-bot': 'Discord Bot',
     'linux-setup': 'Linux-Setup'
   };
-  return labels[type] || type;
+  return labels[type] || escapeHtml(type);
 }
 
 function getBudgetLabel(budget) {
@@ -1532,7 +1545,7 @@ function getBudgetLabel(budget) {
     '1000-2500': '1.000€ - 2.500€',
     'ueber-2500': 'Über 2.500€'
   };
-  return labels[budget] || budget;
+  return labels[budget] || escapeHtml(budget);
 }
 
 function getTimelineLabel(timeline) {
@@ -1542,7 +1555,7 @@ function getTimelineLabel(timeline) {
     '1-monat': '1 Monat',
     'flexibel': 'Flexibel'
   };
-  return labels[timeline] || timeline;
+  return labels[timeline] || escapeHtml(timeline);
 }
 
 function getRequestStatusLabel(status) {
@@ -1553,7 +1566,7 @@ function getRequestStatusLabel(status) {
     'completed': 'Abgeschlossen',
     'cancelled': 'Abgebrochen'
   };
-  return labels[status] || status;
+  return labels[status] || escapeHtml(status);
 }
 
 function formatDate(dateStr) {
@@ -1709,9 +1722,8 @@ function closeImageModal(modal) {
 // ==================== UTILS ====================
 function escapeHtml(text) {
   if (!text) return '';
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
+  // Auch Anführungszeichen ersetzen: die Ausgabe landet ebenso in Attributen.
+  return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 function getStatusLabel(status) {
@@ -2779,7 +2791,7 @@ function getInvoiceStatusLabel(status) {
     'bezahlt': 'Bezahlt',
     'überfällig': 'Überfällig'
   };
-  return labels[status] || status;
+  return labels[status] || escapeHtml(status);
 }
 
 // Save invoice to archive
@@ -2791,7 +2803,7 @@ async function loadInvoiceCustomers() {
     const customers = await api('/customers');
     const current = sel.value;
     sel.innerHTML = '<option value="">— Kein Portal-Zugang —</option>' +
-      customers.map(c => `<option value="${c.id}">${c.email}${c.phone ? ' · ' + c.phone : ''}</option>`).join('');
+      customers.map(c => `<option value="${c.id}">${escapeHtml(c.email)}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</option>`).join('');
     if (current) sel.value = current;
   } catch (e) {
     console.error('Kundenliste konnte nicht geladen werden:', e);
@@ -3752,7 +3764,7 @@ function renderCalendar() {
               const daysUntil = Math.ceil((eventDate - today) / (1000 * 60 * 60 * 24));
               if (daysUntil < 0) eventClass = 'danger';
               else if (daysUntil <= 3) eventClass = 'warning';
-              return `<div class="day-event ${eventClass}" title="${event.title}">${event.title}</div>`;
+              return `<div class="day-event ${eventClass}" title="${escapeHtml(event.title)}">${escapeHtml(event.title)}</div>`;
             }).join('')}
             ${dayEvents.length > 2 ? `<div class="day-more">+${dayEvents.length - 2} mehr</div>` : ''}
           </div>
@@ -4646,7 +4658,10 @@ function renderBackups(backups) {
           <a href="/api/admin/backups/${encodeURIComponent(backup.filename)}" class="btn btn-small btn-secondary" download>
             <svg class="ic"><use href="#fa-download"></use></svg>
           </a>
-          <button class="btn btn-small btn-danger" onclick="deleteBackup('${escapeHtml(backup.filename)}')">
+          <button class="btn btn-small btn-secondary" title="Wiederherstellen" onclick="restoreBackup('${escapeHtml(backup.filename)}')">
+            <svg class="ic"><use href="#fa-clock-rotate-left"></use></svg>
+          </button>
+          <button class="btn btn-small btn-danger" title="Löschen" onclick="deleteBackup('${escapeHtml(backup.filename)}')">
             <svg class="ic"><use href="#fa-trash"></use></svg>
           </button>
         </div>
@@ -4660,6 +4675,18 @@ async function createBackup() {
     const result = await api('/admin/backup', { method: 'POST' });
     showToast(`Backup erstellt: ${result.filename}`, 'success');
     loadBackups();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+async function restoreBackup(filename) {
+  if (!confirm(`„${filename}“ wiederherstellen?\n\nAlle Änderungen seit diesem Stand gehen verloren, auch Einstellungen und Passwort. Der aktuelle Stand wird vorher gesichert.`)) return;
+
+  try {
+    await api(`/admin/restore/${encodeURIComponent(filename)}`, { method: 'POST' });
+    showToast('Backup wiederhergestellt. Seite lädt neu …', 'success');
+    setTimeout(() => location.reload(), 1500);
   } catch (e) {
     showToast(e.message, 'error');
   }
@@ -4792,8 +4819,8 @@ function renderAdminAppointments() {
 
   const typeLabels = {
     'consultation': 'Beratung',
-    'project_discussion': 'Projektbesprechung',
-    'review': 'Review',
+    'project-discussion': 'Projektbesprechung',
+    'support': 'Support',
     'other': 'Sonstiges'
   };
 
@@ -4814,11 +4841,11 @@ function renderAdminAppointments() {
         <div class="appointment-datetime">
           <div class="appointment-day">${day}</div>
           <div class="appointment-month">${month}</div>
-          <div class="appointment-time-slot">${apt.time_slot}</div>
+          <div class="appointment-time-slot">${escapeHtml(apt.time_slot)}</div>
         </div>
         <div class="appointment-details">
           <div class="appointment-customer">${escapeHtml(apt.customer_name || apt.email || 'Unbekannt')}</div>
-          <div class="appointment-type-label">${typeLabels[apt.type] || apt.type}</div>
+          <div class="appointment-type-label">${typeLabels[apt.type] || escapeHtml(apt.type)}</div>
           ${apt.notes ? `<div class="appointment-notes-text">"${escapeHtml(apt.notes)}"</div>` : ''}
         </div>
         <div class="appointment-status-badge ${apt.status}">

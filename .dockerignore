@@ -1,0 +1,10 @@
+# Nichts davon gehört in den Build-Kontext
+.git
+.claude
+.env
+.env.*
+node_modules
+data
+uploads
+backups
+*.log

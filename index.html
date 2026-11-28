@@ -164,20 +164,48 @@
   .svc li:hover{padding-left:14px}
   .svc li:hover h3{color:var(--accent)}
 
-  /* Projekte als Index */
-  .arch{border-top:1px solid var(--line);margin-top:56px}
-  .prow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:8px 32px;align-items:center;padding:30px 0;border-bottom:1px solid var(--line);cursor:pointer;transition:padding .25s}
-  .prow h3{font-family:var(--display);font-weight:700;font-stretch:112%;font-size:clamp(1.7rem,3.6vw,3rem);line-height:1;letter-spacing:-.035em;grid-column:1;transition:color .2s}
-  .pdesc{grid-column:1;color:var(--muted);font-size:.95rem;max-width:56ch;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px}
-  .ptags{grid-column:2;grid-row:1/3;color:var(--faint);font-size:.92rem}
-  .pstat{grid-column:3;grid-row:1/3;display:inline-flex;align-items:center;gap:9px;font-size:.9rem;color:var(--muted);white-space:nowrap}
+  /* Schaufenster: laufendes Band mit echten Screenshots */
+  .band{background:var(--stage);padding-block:34px;overflow:hidden;display:grid;gap:18px}
+  .band:empty{display:none}
+  .band-row{display:flex;width:max-content;animation:band var(--dur,60s) linear infinite}
+  .band-row.rev{animation-direction:reverse}
+  .band:hover .band-row,.band:focus-within .band-row{animation-play-state:paused}
+  .band-row button{flex:none;width:clamp(220px,24vw,340px);aspect-ratio:16/10;margin-right:18px;padding:0;border:1px solid var(--stage-line);border-radius:12px;overflow:hidden;background:none;cursor:pointer;position:relative;transition:border-color .2s}
+  .band-row button:hover{border-color:var(--stage-accent)}
+  .band-row img{width:100%;height:100%;object-fit:cover;object-position:top left;opacity:.78;transition:opacity .25s,transform .5s}
+  .band-row button:hover img{opacity:1;transform:scale(1.04)}
+  .band-row span{position:absolute;left:10px;bottom:10px;font-size:.8rem;color:#fff;background:rgba(4,6,14,.82);padding:4px 11px;border-radius:999px;opacity:0;transform:translateY(6px);transition:.2s}
+  .band-row button:hover span,.band-row button:focus-visible span{opacity:1;transform:none}
+  @keyframes band{to{transform:translateX(-50%)}}
+
+  /* Projekte: große Bildkarten, Aushängeschilder in voller Breite */
+  .arch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:56px 28px;margin-top:56px}
+  .card{display:flex;flex-direction:column;cursor:pointer;min-width:0}
+  .shot{position:relative;display:block;aspect-ratio:16/10;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--stage);box-shadow:0 24px 50px -34px rgba(8,12,24,.55);transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s,border-color .25s}
+  .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top left;transition:opacity .5s,transform .8s cubic-bezier(.2,.8,.2,1)}
+  .shot img+img{opacity:0}
+  .shot.empty{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(180deg,transparent 0 20px,rgba(245,246,255,.13) 20px 21px),var(--cobalt)}
+  .shot.empty b{font-family:var(--display);font-weight:800;font-stretch:112%;font-size:clamp(2rem,4vw,3rem);letter-spacing:-.035em;color:var(--on-cobalt)}
+  .card:hover .shot{transform:translateY(-6px);box-shadow:0 36px 60px -34px rgba(33,51,255,.55);border-color:var(--accent)}
+  .card:hover .shot img{transform:scale(1.035)}
+  .card:hover .shot img+img{opacity:1}
+  .chead{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-top:20px}
+  .card h3{font-family:var(--display);font-weight:700;font-stretch:112%;font-size:clamp(1.5rem,2.4vw,2rem);line-height:1.05;letter-spacing:-.035em;transition:color .2s}
+  .card:hover h3{color:var(--accent)}
+  .pstat{display:inline-flex;align-items:center;gap:9px;font-size:.9rem;color:var(--muted);white-space:nowrap}
   .pstat::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--live)}
   .pstat.wip::before{background:var(--wip)}
-  .pthumb{display:none;grid-column:1/-1;border-radius:10px;border:1px solid var(--line);aspect-ratio:16/10;object-fit:cover;object-position:top left;width:100%;margin-top:14px}
-  .prow:hover{padding-left:16px}
-  .prow:hover h3{color:var(--accent)}
-  #pv{position:fixed;left:0;top:0;width:min(400px,36vw);aspect-ratio:16/10;z-index:80;pointer-events:none;opacity:0;border-radius:12px;overflow:hidden;border:1px solid var(--line2);box-shadow:0 30px 70px -20px rgba(8,12,24,.55);background:var(--surface);will-change:transform,opacity;transition:opacity .2s}
-  #pv img{width:100%;height:100%;object-fit:cover;object-position:top left}
+  .pdesc{color:var(--muted);font-size:.97rem;margin:10px 0 14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:3.24em}
+  .card .atags{margin-top:auto}
+  .card.wide{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:40px;align-items:center}
+  .card.wide:nth-child(even){grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+  .card.wide:nth-child(even) .shot{order:2}
+  .card.wide .chead{margin-top:0;flex-direction:column-reverse;align-items:flex-start;gap:12px}
+  .card.wide h3{font-size:clamp(2.2rem,4vw,3.4rem)}
+  .card.wide .pdesc{-webkit-line-clamp:4;font-size:1.05rem;min-height:0}
+  .mods{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 18px}
+  .mods button{background:var(--surface);border:1px solid var(--line2);border-radius:999px;padding:7px 14px;font-size:.88rem;cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+  .mods button:hover{border-color:var(--accent);color:var(--accent);background:var(--soft)}
 
   /* Über mich */
   .statement{font-family:var(--display);font-weight:600;font-stretch:106%;font-size:clamp(1.9rem,4.4vw,3.6rem);line-height:1.08;letter-spacing:-.03em;max-width:21ch;text-wrap:balance}
@@ -233,9 +261,19 @@
   .mbox{position:relative;z-index:1;width:100%;max-width:800px;max-height:88vh;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:38px;box-shadow:0 40px 100px -24px rgba(0,0,0,.55)}
   .mclose{position:absolute;top:16px;right:16px;width:40px;height:40px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
   .mclose:hover{color:var(--ink);border-color:var(--line2)}
-  .mgal{display:flex;gap:12px;overflow-x:auto;margin:0 0 26px;padding-bottom:4px}
-  .mgal img{height:220px;width:auto;max-width:none;border:1px solid var(--line);border-radius:10px;cursor:zoom-in;transition:border-color .15s}
-  .mgal img:hover{border-color:var(--accent)}
+  .mbox{max-width:920px}
+  .mgal{margin:34px 0 24px}
+  .mstage{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--stage)}
+  .mstage>img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+  .marr{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(4,6,14,.72);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s}
+  .marr:hover{background:var(--cobalt)}
+  .marr.prev{left:12px}.marr.prev .icon{transform:scaleX(-1)}.marr.next{right:12px}
+  .mthumbs{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding:2px}
+  .mthumbs button{flex:none;width:92px;aspect-ratio:16/10;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:none;cursor:pointer;opacity:.55;transition:opacity .15s,border-color .15s}
+  .mthumbs button:hover{opacity:1}
+  .mthumbs button[aria-current="true"]{opacity:1;border-color:var(--accent)}
+  .mthumbs img{width:100%;height:100%;object-fit:cover;object-position:top left}
+  .lbox .marr.prev{left:20px}.lbox .marr.next{right:20px}
   .mbox h2{font-family:var(--display);font-weight:700;font-stretch:108%;font-size:2rem;letter-spacing:-.03em;line-height:1.05;margin:0 44px 14px 0}
   .mbox h3{font-size:1.02rem;margin:24px 0 8px;font-weight:600}
   .mbox p{color:var(--muted);line-height:1.7;margin-bottom:8px}
@@ -316,13 +354,8 @@
     .svc li{grid-template-columns:minmax(0,1fr);gap:10px}
     .abt{grid-template-columns:minmax(0,1fr);gap:40px}
     .proc{grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 28px}
-    .prow{grid-template-columns:minmax(0,1fr) auto}
-    .ptags{display:none}
-    .pstat{grid-column:2;grid-row:1}
-    .pdesc{grid-column:1/-1;grid-row:2}
-    .pthumb{display:block}
-    .prow:hover{padding-left:0}
-    #pv{display:none}
+    .card.wide,.card.wide:nth-child(even){grid-template-columns:minmax(0,1fr);gap:20px}
+    .card.wide:nth-child(even) .shot{order:0}
   }
   @media(max-width:720px){
     .nav-in{height:60px}
@@ -332,6 +365,7 @@
     .navl .btn{margin-top:16px;height:50px}
     .burg{display:flex}
     .hmeta{padding-top:30px}.hmeta span:last-child{display:none}
+    .arch{grid-template-columns:minmax(0,1fr);gap:44px}
     .hact .btn{flex:1 1 100%}
     .facts .n{font-size:1.9rem}.fact{padding:20px 10px 24px 0}.fact+.fact{padding-left:14px}.fact .l{font-size:.8rem}
     .vals{grid-template-columns:minmax(0,1fr);gap:30px;margin-top:56px}
@@ -341,7 +375,7 @@
     .mbox{padding:28px 20px}
     .cookie{left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));width:auto}
   }
-  @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.name .ch i{transform:none!important}}
+  @media(prefers-reduced-motion:reduce){.band{overflow-x:auto}*,*::before,*::after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.name .ch i{transform:none!important}}
 </style>
 </head>
 <body>
@@ -401,6 +435,7 @@
 </header>
 
 <main id="main">
+<div class="band" id="showband" aria-label="Einblicke in die Projekte"></div>
 <section id="sys" class="sect stage">
   <div class="wrap wide">
     <div class="shead">
@@ -444,7 +479,6 @@
     <div class="arch" id="arch-grid"><p style="color:var(--faint);padding-top:28px">Lade Projekte …</p></div>
   </div>
 </section>
-<div id="pv" aria-hidden="true"><img id="pv-img" alt=""></div>
 
 <section id="op" class="sect">
   <div class="wrap">
@@ -515,7 +549,7 @@
 <footer><div class="wrap wide foot"><span>© <span id="yr"></span> Mas0n1x <span class="foot-note">&nbsp;Handgeschrieben in HTML, CSS und JavaScript, ohne Framework.</span></span><span class="foot-links"><a href="https://discord.gg/Bg9dDxZ36r" target="_blank" rel="noopener">Support-Discord</a><a href="/kunde">Kunden-Login</a><button type="button" data-legal="impressum">Impressum</button><button type="button" data-legal="datenschutz">Datenschutz</button><button type="button" data-legal="agb">AGB</button></span></div></footer>
 
 <div id="dm" class="modal" role="dialog" aria-modal="true" aria-label="Projektdetails"><div class="mov" onclick="cd()"></div><div class="mbox"><button class="mclose" onclick="cd()" aria-label="Schließen"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button><div id="db"></div></div></div>
-<div id="lbox" class="lbox" onclick="lboxClose()"><button class="lclose" onclick="lboxClose()" aria-label="Schließen"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button><img id="lbox-img" src="" alt=""></div>
+<div id="lbox" class="lbox" onclick="lboxClose()"><button class="lclose" onclick="lboxClose()" aria-label="Schließen"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button><button type="button" class="marr prev" onclick="lboxStep(-1,event)" aria-label="Vorheriges Bild"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button><img id="lbox-img" src="" alt=""><button type="button" class="marr next" onclick="lboxStep(1,event)" aria-label="Nächstes Bild"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
 <div id="lm" class="modal" role="dialog" aria-modal="true" aria-label="Rechtliches"><div class="mov" onclick="cl()"></div><div class="mbox"><button class="mclose" onclick="cl()" aria-label="Schließen"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button><div id="lb"></div></div></div>
 <div id="bm" class="modal" role="dialog" aria-modal="true" aria-label="Erstgespräch buchen"><div class="mov" onclick="cb()"></div><div class="mbox"><button class="mclose" onclick="cb()" aria-label="Schließen"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
   <p class="mnote">Kostenlos und unverbindlich</p>
@@ -705,54 +739,75 @@
     size();requestAnimationFrame(frame);
   })();
 
-  // ===== Projekte als Index mit Vorschau am Cursor =====
-  let PS=[];
-  const PV={el:document.getElementById('pv'),img:document.getElementById('pv-img'),x:0,y:0,tx:0,ty:0,on:false,raf:0};
-  function pvTick(){const p=PV;p.x+=(p.tx-p.x)*.16;p.y+=(p.ty-p.y)*.16;const rot=clamp((p.tx-p.x)*.05,-9,9);
-    p.el.style.transform=`translate(${p.x+36}px,${p.y-90}px) rotate(${rot}deg) scale(${p.on?1:.92})`;p.el.style.opacity=p.on?1:0;
-    if(p.on||Math.abs(p.tx-p.x)>.5)p.raf=requestAnimationFrame(pvTick);else p.raf=0;}
-  function pvMove(e){PV.tx=e.clientX;PV.ty=e.clientY;if(!PV.on)return;if(!PV.raf)PV.raf=requestAnimationFrame(pvTick);}
-  const LN_FAMILY=['LawNet','PersoNet','SaleNet','DispatchNet','MapNet','AzubiNet'];
-  const EXTRA=[
-    {title:'Aurora',status:'completed',tags:['Go','SQLite','Self-Hosted'],description:'Self-Hosted Cloud als einzelnes Go-Binary für den Raspberry Pi.',detail:'Eine eigene Cloud für Dateien und Freigaben, als einzelnes Go-Binary mit eingebettetem Frontend. 22 interne Module, SQLite im WAL-Modus, Jobs im Prozess statt Redis und Volltextsuche ohne Suchcluster. Bewusst ressourcenschonend, damit sie auf einem Raspberry Pi dauerhaft läuft.'},
-    {title:'Homelab-Dashboard',status:'completed',tags:['TypeScript','Docker','WebSocket'],description:'Steuerzentrale für mein Homelab: Container, Monitoring und Backups.',detail:'Die Steuerzentrale für meine eigene Infrastruktur: Container-Verwaltung, Live-Konsole, Monitoring, Alarmierung und Backups an einem Ort. Ein Agent auf dem Server nimmt Befehle per Token-gesicherter REST- und WebSocket-Schnittstelle entgegen.',repo_url:'https://github.com/Mas0n1x/homelab-dashboard'},
-    {title:'WebNet',status:'completed',tags:['Laravel 11','Tailwind','Alpine.js'],description:'Website-Template für FiveM-Server mit eigenem Admin-Panel.',detail:'Ein Website-Template für FiveM-Roleplay-Server auf Basis von Laravel 11, Tailwind und Alpine.js. Das eigene Admin-Panel verwaltet News, Team, Galerie mit Lightbox, Regelwerk, Benutzer und den Server-Status. Gedacht für Communities, die schnell eine saubere Webseite brauchen.',private:true},
-    {title:'AMO',status:'in_progress',tags:['Expo','React Native','WebRTC','TypeScript'],description:'Cross-Platform-App für iOS, Android und Web mit WebRTC-Anrufen.',detail:'Eine App aus einer einzigen Codebase für iOS, Android und den Browser (Expo, React Native, react-native-web). Anrufe laufen über WebRTC mit eigenem TURN-Server. API, App und ein gemeinsames Paket liegen in einem npm-Workspace, dessen Zod-Schemas für beide Seiten die einzige Wahrheit sind.',private:true}
-  ];
-  const EXTRA_MEMBERS=[
-    {title:'MedNet',tags:['React','TypeScript','Prisma'],description:'Medic-Management: Patientenakten, Einsätze, Diagnosen und Krankenhausaufnahmen.',detail:'Das Medizin- und Rettungsdienstmodul des Ökosystems. Es verwaltet Patientenakten mit Behandlungshistorie, Einsätze mit Medic-Zuweisung, den Krankenhausbetrieb mit Zimmern, Aufnahmen und Warteliste und ein vorlagenbasiertes Diagnose-System.'},
-    {title:'CarNet',tags:['Next.js','TypeScript','Prisma'],description:'Autohaus- und Vermietungsverwaltung: Fuhrpark, Kunden, Preislisten.',detail:'Eine eigenständige Webanwendung für Autohändler und Vermieter: Dashboard mit Statistiken, Kundenakten mit Vermietungshistorie, Fuhrpark mit Statusfiltern, Vermietung und Rückgabe, Wartungsplanung und Preislisten.'},
-    {title:'AnwaltNet',tags:['Next.js','TypeScript','Prisma'],description:'Kanzleiverwaltung: Fallakten mit Revisionssystem, Mandanten, Terminkalender.',detail:'Ein Verwaltungssystem für Kanzleien im Roleplay: Fallakten mit Revisionssystem (Snapshot, Diff, Rollback), Mandanten, Kanzlei-Rollen und Berechtigungen, Terminkalender und Dokumentvorlagen mit PDF-Export.'},
-    {title:'TowNet',tags:['Next.js','TypeScript','Prisma'],description:'Abschlepp-Dokumentation in unter 60 Sekunden.',detail:'Ein reines Web-Tool zur Dokumentation von Abschleppvorgängen. Ziel ist, einen Vorgang in unter 60 Sekunden zu erfassen: Kennzeichen-Autocomplete, Schnellauswahl und Fotos per Drag and Drop.'}
-  ];
-  const LN_ALL=LN_FAMILY.concat(['MedNet','CarNet','AnwaltNet','TowNet']);
+  // ===== Projekte: Bildkarten, Schaufenster und Detailfenster =====
+  let PS=[],ALL=[];
   const BYSYS={lawnet:'LawNet',jarvis:'Jarvis',aurora:'Aurora',homelab:'Homelab-Dashboard',webnet:'WebNet',amo:'AMO',tracker:'ProductivityTracker',passwort:'Passwort-Manager'};
-  let ALL=[],ECO=null;
-  function pRow(p,i){const im=(p.images&&p.images.length)?p.images:(p.image?[{path:p.image}]:[]);const wip=p.status==='in_progress',plan=p.status==='planned';const st=wip?'In Arbeit':(plan?'Geplant':'Live');
-    return `<article class="prow" data-i="${i}" data-img="${im.length?esc(im[0].path):''}" tabindex="0" role="button" aria-label="${esc(p.title)} – Details ansehen"><h3>${esc(p.title)}</h3><p class="pdesc">${esc(clean(p.description))}</p><span class="ptags">${(p.tags||[]).slice(0,3).map(esc).join(', ')}</span><span class="pstat${wip||plan?' wip':''}">${st}</span>${im.length?`<img class="pthumb" src="${im[0].path}" alt="" loading="lazy">`:''}</article>`;}
+  const imgsOf=p=>(p.images&&p.images.length)?p.images:(p.image?[{path:p.image}]:[]);
+  const statusOf=p=>p.status==='in_progress'?['wip','In Arbeit']:p.status==='planned'?['wip','Geplant']:['','Live'];
+  const tagsHtml=p=>`<div class="atags">${(p.tags||[]).slice(0,5).map(t=>`<span class="atag">${esc(t)}</span>`).join('')}</div>`;
+  function card(p,i,wide){
+    const im=imgsOf(p),[cls,st]=statusOf(p);
+    const shot=im.length?`<span class="shot">${im.slice(0,2).map((x,n)=>`<img src="${esc(x.path)}" alt="${n?'':esc(p.title+' – Screenshot')}" loading="lazy">`).join('')}</span>`:`<span class="shot empty" aria-hidden="true"><b>${esc(p.title)}</b></span>`;
+    const mods=wide&&p.members?`<div class="mods">${p.members.map((m,n)=>`<button type="button" data-mod="${n}">${esc(n?m.title:m.title+' Kern')}</button>`).join('')}</div>`:'';
+    return `<article class="card${wide?' wide':''}" data-i="${i}" tabindex="0" aria-label="${esc(p.title)} – Details ansehen">${shot}<div class="cbody"><div class="chead"><h3>${esc(p.title)}</h3><span class="pstat ${cls}">${st}</span></div><p class="pdesc">${esc(clean(p.description))}</p>${mods}${tagsHtml(p)}</div></article>`;
+  }
+  // Laufband: je Projekt und Modul das erste Bild, auf zwei Reihen verteilt
+  function band(){
+    const el=document.getElementById('showband');
+    const items=ALL.filter(p=>!p.members&&imgsOf(p).length);
+    if(items.length<6){el.innerHTML='';return;}
+    el.innerHTML=[0,1].map(r=>{const set=items.filter((_,i)=>i%2===r);
+      const html=dup=>set.map(p=>`<button type="button" data-p="${ALL.indexOf(p)}"${dup?' tabindex="-1" aria-hidden="true"':''}><img src="${esc(imgsOf(p)[0].path)}" alt="${dup?'':esc(p.title)}" loading="lazy"><span>${esc(p.title)}</span></button>`).join('');
+      return `<div class="band-row${r?' rev':''}" style="--dur:${set.length*7}s">${html(false)}${html(true)}</div>`;}).join('');
+    el.querySelectorAll('button').forEach(b=>b.onclick=()=>od(ALL[+b.dataset.p]));
+  }
   async function load(){const g=document.getElementById('arch-grid');try{const r=await fetch('/api/projects');if(!r.ok)throw 0;const raw=await r.json();
-    const fam=LN_FAMILY.map(t=>raw.find(x=>(x.title||'').toLowerCase()===t.toLowerCase())).filter(Boolean);
-    const core=fam.find(x=>x.title==='LawNet')||fam[0];
-    const mem=fam.concat(EXTRA_MEMBERS);
-    ECO=core?Object.assign({},core,{members:mem,tags:['CAD/MDT','Multi-Tenant',mem.length+' Module'],description:'Das Ökosystem für Behörden-Roleplay auf FiveM: CAD/MDT, Personal, Leitstelle, Karte, Prüfung und Shop in einer Plattform.'}):null;
-    const others=raw.filter(x=>!fam.includes(x));
-    EXTRA.forEach(e=>{if(!others.some(o=>(o.title||'').toLowerCase()===e.title.toLowerCase()))others.push(e);});
-    const order=['Jarvis','Aurora','Homelab-Dashboard','WebNet','AMO','ProductivityTracker','Passwort-Manager'];
-    others.sort((a,b)=>{const x=order.indexOf(a.title),y=order.indexOf(b.title);return (x<0?99:x)-(y<0?99:y);});
-    PS=(ECO?[ECO]:[]).concat(others);ALL=PS.concat(mem);
-    g.innerHTML=PS.map(pRow).join('');
-    g.querySelectorAll('.prow').forEach(c=>{const open=()=>od(PS[+c.dataset.i]);c.onclick=open;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};
-      if(FINE&&!REDM){c.addEventListener('pointerenter',e=>{const s=c.dataset.img;if(!s)return;PV.img.src=s;PV.on=true;PV.tx=e.clientX;PV.ty=e.clientY;if(!PV.raf){PV.x=PV.tx;PV.y=PV.ty;PV.raf=requestAnimationFrame(pvTick);}});c.addEventListener('pointermove',pvMove);c.addEventListener('pointerleave',()=>{PV.on=false;if(!PV.raf)PV.raf=requestAnimationFrame(pvTick);});}});
+    // Module hängen über "group" an ihrem Hauptprojekt (im Admin unter "Teil von" pflegbar)
+    const key=t=>(t||'').toLowerCase(),titles=new Set(raw.map(p=>key(p.title))),kids={};
+    raw.forEach(p=>{if(p.group&&titles.has(key(p.group)))(kids[key(p.group)]=kids[key(p.group)]||[]).push(p);});
+    PS=raw.filter(p=>!(p.group&&titles.has(key(p.group)))).map(p=>{const m=kids[key(p.title)];if(!m)return p;
+      const mem=[p].concat(m);return Object.assign({},p,{members:mem,core:p,tags:(p.tags||[]).slice(-2).concat(mem.length+' Module'),description:p.group_desc||p.description});});
+    ALL=PS.concat(...PS.map(p=>(p.members||[]).map(x=>Object.assign(x,{parentTitle:p.title}))));
+    // Ein oder zwei Aushängeschilder in voller Breite, damit das restliche Raster immer gerade aufgeht
+    const wide=PS.length%2?1:2;
+    g.innerHTML=PS.map((p,i)=>card(p,i,i<wide)).join('');
+    g.querySelectorAll('.card').forEach(c=>{const p=PS[+c.dataset.i];
+      c.onclick=e=>{const m=e.target.closest('[data-mod]');if(m)od(p.members[+m.dataset.mod],p);else od(p);};
+      c.onkeydown=e=>{if(e.target===c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();od(p);}};});
+    band();
     // Systemgraph verknüpfen: Klick öffnet das passende Projekt
     Object.entries(BYSYS).forEach(([id,t])=>{const p=PS.find(x=>(x.title||'').toLowerCase()===t.toLowerCase());if(p)SYS_CLICK[id]=()=>od(p);});
   }catch(e){g.innerHTML='<p style="color:var(--faint);padding-top:28px">Projekte aktuell nicht erreichbar.</p>';}}
-  function od(p,from){if(!p)return;PV.on=false;const im=(p.images&&p.images.length)?p.images:(p.image?[{path:p.image}]:[]);const detail=esc(clean(p.detail||p.description||'')).replace(/\n/g,'<br>');const code=(p.repo_url&&!p.private)?`<a href="${esc(p.repo_url)}" target="_blank" rel="noopener" class="btn btn-g"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Code ansehen</a>`:'';document.getElementById('db').innerHTML=`${im.length?`<div class="mgal">${im.map(x=>`<img src="${x.path}" alt="${esc(p.title)}" loading="lazy" onclick="lbox(this.src)">`).join('')}</div>`:''}${from?`<button class="mback" onclick="od(ECO)">← ${esc(from.title)}</button>`:''}<h2>${esc(p.title)}${p.members?' <span class="msub">Ökosystem</span>':''}</h2><div class="atags">${(p.tags||[]).map(t=>`<span class="atag">${esc(t)}</span>`).join('')}</div><p class="mdesc">${detail}</p>${p.members?`<div class="eco"><h3>Im Ökosystem</h3><ul>${p.members.map((m,i)=>`<li><button onclick="od(ECO.members[${i}],ECO)"><b>${esc(m.title==='LawNet'?'LawNet CAD/MDT':m.title)}</b><span>${esc(clean(m.description))}</span></button></li>`).join('')}</ul></div>`:''}<div style="display:flex;gap:12px;flex-wrap:wrap">${p.link?`<a href="${esc(p.link)}" target="_blank" rel="noopener" class="btn btn-p">Live ansehen<svg class="icon" aria-hidden="true"><use href="#i-ext"/></svg></a>`:''}${code}</div>`;document.getElementById('dm').classList.add('open');document.body.style.overflow='hidden';}
+  let GAL={list:[],n:0,title:''};
+  function galShow(n){
+    if(!GAL.list.length)return;GAL.n=(n+GAL.list.length)%GAL.list.length;
+    const src=GAL.list[GAL.n].path,main=document.getElementById('gal-main');if(main)main.src=src;
+    document.querySelectorAll('.mthumbs button').forEach((b,i)=>b.setAttribute('aria-current',String(i===GAL.n)));
+    if(document.getElementById('lbox').classList.contains('open'))document.getElementById('lbox-img').src=src;
+  }
+  function od(p,from){
+    if(!p)return;
+    GAL={list:imgsOf(p),n:0,title:p.title};
+    const many=GAL.list.length>1,arrow=(dir,cls,label)=>`<button type="button" class="marr ${cls}" onclick="galShow(GAL.n+(${dir}))" aria-label="${label}"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>`;
+    const gal=GAL.list.length?`<div class="mgal"><div class="mstage"><img id="gal-main" src="${esc(GAL.list[0].path)}" alt="${esc(p.title)}" onclick="lbox()">${many?arrow(-1,'prev','Vorheriges Bild')+arrow(1,'next','Nächstes Bild'):''}</div>${many?`<div class="mthumbs">${GAL.list.map((x,i)=>`<button type="button" onclick="galShow(${i})" aria-label="Bild ${i+1}" aria-current="${!i}"><img src="${esc(x.path)}" alt="" loading="lazy"></button>`).join('')}</div>`:''}</div>`:'';
+    const detail=esc(clean(p.detail||p.description||'')).replace(/\n/g,'<br>');
+    const code=(p.repo_url&&!p.private)?`<a href="${esc(p.repo_url)}" target="_blank" rel="noopener" class="btn btn-g"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>Code ansehen</a>`:'';
+    const eco=p.members?`<div class="eco"><h3>Im Ökosystem</h3><ul>${p.members.map((m,i)=>`<li><button type="button" data-mod="${i}"><b>${esc(i?m.title:m.title+' Kern')}</b><span>${esc(clean(i?m.description:(m.detail||m.description)))}</span></button></li>`).join('')}</ul></div>`:'';
+    const db=document.getElementById('db');
+    db.innerHTML=`${from?`<button type="button" class="mback">← ${esc(from.title)}</button>`:''}<h2>${esc(p.title)}${p.members?' <span class="msub">Ökosystem</span>':''}</h2><div class="atags">${(p.tags||[]).map(t=>`<span class="atag">${esc(t)}</span>`).join('')}</div>${gal}<p class="mdesc">${detail}</p>${eco}<div style="display:flex;gap:12px;flex-wrap:wrap">${p.link?`<a href="${esc(p.link)}" target="_blank" rel="noopener" class="btn btn-p">Live ansehen<svg class="icon" aria-hidden="true"><use href="#i-ext"/></svg></a>`:''}${code}</div>`;
+    db.querySelectorAll('[data-mod]').forEach(b=>b.onclick=()=>od(p.members[+b.dataset.mod],p));
+    const back=db.querySelector('.mback');if(back)back.onclick=()=>od(from);
+    db.parentElement.scrollTop=0;
+    document.getElementById('dm').classList.add('open');document.body.style.overflow='hidden';
+  }
   function cd(){document.getElementById('dm').classList.remove('open');document.body.style.overflow='';}
-  function lbox(src){const el=document.getElementById('lbox');document.getElementById('lbox-img').src=src;el.classList.add('open');}
+  function lbox(){if(!GAL.list.length)return;const el=document.getElementById('lbox');document.getElementById('lbox-img').src=GAL.list[GAL.n].path;el.querySelectorAll('.marr').forEach(a=>a.hidden=GAL.list.length<2);el.classList.add('open');}
+  function lboxStep(d,e){e.stopPropagation();galShow(GAL.n+d);}
   function lboxClose(){document.getElementById('lbox').classList.remove('open');}
+  addEventListener('keydown',e=>{if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&document.getElementById('dm').classList.contains('open')&&!document.getElementById('pal').classList.contains('open')){e.preventDefault();galShow(GAL.n+(e.key==='ArrowLeft'?-1:1));}});
   // Terminbuchung
   let bkSlot=null;
-  function openBooking(){const m=document.getElementById('bm');const dt=document.getElementById('bk-date');const tm=new Date();tm.setDate(tm.getDate()+1);dt.min=new Date().toISOString().split('T')[0];dt.value=tm.toISOString().split('T')[0];['bk-name','bk-email','bk-msg'].forEach(id=>document.getElementById(id).value='');const st=document.getElementById('bk-status');st.textContent='';st.className='bk-status';document.getElementById('bk-submit').disabled=false;bkSlot=null;loadBkSlots();m.classList.add('open');document.body.style.overflow='hidden';}
+  function openBooking(){const m=document.getElementById('bm');const dt=document.getElementById('bk-date');const tm=new Date();tm.setDate(tm.getDate()+1);dt.min=new Date().toISOString().split('T')[0];dt.max=new Date(Date.now()+90*864e5).toISOString().split('T')[0];dt.value=tm.toISOString().split('T')[0];['bk-name','bk-email','bk-msg'].forEach(id=>document.getElementById(id).value='');const st=document.getElementById('bk-status');st.textContent='';st.className='bk-status';document.getElementById('bk-submit').disabled=false;bkSlot=null;loadBkSlots();m.classList.add('open');document.body.style.overflow='hidden';}
   function cb(){document.getElementById('bm').classList.remove('open');document.body.style.overflow='';}
   async function loadBkSlots(){const date=document.getElementById('bk-date').value;const wrap=document.getElementById('bk-slots');bkSlot=null;if(!date){wrap.innerHTML='<span class="bk-hint">Bitte zuerst einen Tag wählen.</span>';return;}wrap.innerHTML='<span class="bk-hint">Lade Zeiten …</span>';try{const r=await fetch('/api/appointments/available?date='+encodeURIComponent(date));const slots=await r.json();if(!slots.length){wrap.innerHTML='<span class="bk-hint">Keine freien Zeiten an diesem Tag.</span>';return;}wrap.innerHTML=slots.map(s=>'<button type="button" class="bk-slot" data-slot="'+s+'">'+s+'</button>').join('');wrap.querySelectorAll('.bk-slot').forEach(b=>b.onclick=()=>{wrap.querySelectorAll('.bk-slot').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');bkSlot=b.dataset.slot;});}catch(e){wrap.innerHTML='<span class="bk-hint">Zeiten nicht abrufbar.</span>';}}
   async function submitBooking(){const st=document.getElementById('bk-status');const name=document.getElementById('bk-name').value.trim();const email=document.getElementById('bk-email').value.trim();const message=document.getElementById('bk-msg').value.trim();const date=document.getElementById('bk-date').value;st.className='bk-status';if(!name||!email||!date||!bkSlot){st.textContent='Bitte Tag, Uhrzeit, Name und E-Mail ausfüllen.';st.classList.add('err');return;}const btn=document.getElementById('bk-submit');btn.disabled=true;try{const r=await fetch('/api/booking',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,date,time_slot:bkSlot,message})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Fehler');const okD=date,okS=bkSlot;st.innerHTML='<span class="ok">Termin angefragt. Die Bestätigung kommt per E-Mail.</span> <button type="button" class="bk-cal" id="bk-cal"><svg class="icon" aria-hidden="true"><use href="#i-cal"/></svg>Zum Kalender hinzufügen</button>';document.getElementById('bk-cal').onclick=()=>downloadIcs(okD,okS);['bk-name','bk-email','bk-msg'].forEach(id=>document.getElementById(id).value='');bkSlot=null;document.querySelectorAll('#bk-slots .bk-slot').forEach(x=>x.classList.remove('sel'));}catch(e){st.textContent=e.message||'Buchung fehlgeschlagen.';st.classList.add('err');btn.disabled=false;}}
@@ -874,7 +929,8 @@
       {t:'Datenschutz',k:'Rechtliches',s:'dsgvo privacy',go:()=>openLegal('datenschutz')},
       {t:'AGB',k:'Rechtliches',s:'bedingungen',go:()=>openLegal('agb')}
     ];
-    ALL.forEach(p=>a.push({t:p.members?'LawNet-Ökosystem':p.title,k:p.members?'Projekt':(LN_ALL.includes(p.title)?'LawNet-Modul':'Projekt'),s:(p.tags||[]).join(' ').toLowerCase()+(p.members?' personet salenet dispatchnet mapnet azubinet mednet carnet anwaltnet townet':''),go:()=>od(p,LN_ALL.includes(p.title)&&p!==ECO?ECO:undefined)}));
+    ALL.forEach(p=>{const parent=p.parentTitle&&PS.find(x=>x.title===p.parentTitle&&x.members);if(parent&&p===parent.core)return;
+      a.push({t:p.members?p.title+'-Ökosystem':p.title,k:parent?parent.title+'-Modul':'Projekt',s:((p.tags||[]).join(' ')+' '+(p.members||[]).map(m=>m.title).join(' ')).toLowerCase(),go:()=>od(p,parent||undefined)});});
     PAL.items=a;
   }
   function palRender(){
