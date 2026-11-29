@@ -1153,7 +1153,7 @@ async function loadRequests() {
     const requests = await api('/admin/requests');
 
     // Update badge
-    const newCount = requests.filter(r => r.status === 'new').length;
+    const newCount = requests.filter(r => r.status === 'new' || r.unread).length;
     if (newCount > 0) {
       badge.textContent = newCount;
       badge.classList.remove('hidden');
@@ -1181,7 +1181,7 @@ async function loadRequests() {
         </div>
         <div class="request-info">
           <h3>${getProjectTypeLabel(request.project_type)}</h3>
-          <p>${escapeHtml(request.email)}</p>
+          <p>${escapeHtml(request.customer_name || request.email)}${request.unread ? ` <span class="unread-pill">${request.unread} neu</span>` : ''}</p>
           <div class="request-meta">
             <span><svg class="ic"><use href="#fa-euro-sign"></use></svg> ${getBudgetLabel(request.budget)}</span>
             <span><svg class="ic"><use href="#fa-clock"></use></svg> ${getTimelineLabel(request.timeline)}</span>
@@ -1224,7 +1224,7 @@ async function openRequestDetail(id) {
       </div>
       <div class="info-item">
         <div class="info-label">E-Mail</div>
-        <div class="info-value"><a href="mailto:${escapeHtml(request.email)}" style="color: var(--accent-secondary)">${escapeHtml(request.email)}</a></div>
+        <div class="info-value"><a href="mailto:${escapeHtml(request.email)}" style="color: var(--accent)">${escapeHtml(request.email)}</a></div>
       </div>
       ${request.phone ? `
         <div class="info-item">
@@ -1577,8 +1577,9 @@ function formatDate(dateStr) {
 
 function formatDateTime(dateStr) {
   if (!dateStr) return '-';
-  const date = new Date(dateStr);
-  return date.toLocaleString('de-DE');
+  // SQLite liefert UTC ohne Zeitzone
+  const s = String(dateStr);
+  return new Date(/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(s) ? `${s.replace(' ', 'T')}Z` : s).toLocaleString('de-DE');
 }
 
 // ==================== FILE PREVIEW ====================
@@ -1755,10 +1756,7 @@ function initInvoice() {
   }
 
   // Generate invoice number
-  if (!numberInput.value) {
-    const year = new Date().getFullYear();
-    numberInput.value = `${year}-001`;
-  }
+  if (!numberInput.value) fillNumber('invoice-number', '/invoices/next-number');
 
   // Load saved sender data from localStorage
   const savedSender = localStorage.getItem('invoiceSender');
@@ -1875,6 +1873,7 @@ function getInvoiceData() {
 
   return {
     number: document.getElementById('invoice-number').value || '-',
+    serviceDate: document.getElementById('invoice-service-date').value.trim() || (document.getElementById('invoice-date').value ? new Date(`${document.getElementById('invoice-date').value}T00:00:00`).toLocaleDateString('de-DE') : ''),
     date: document.getElementById('invoice-date').value,
     dueDate: dueDate.toISOString().split('T')[0],
     from: {
@@ -1931,6 +1930,7 @@ function updateInvoicePreview() {
           <div class="invoice-meta">
             <div><strong>Rechnungsnr.:</strong> ${escapeHtml(data.number)}</div>
             <div><strong>Datum:</strong> ${formatDate(data.date)}</div>
+            <div><strong>Leistungsdatum:</strong> ${escapeHtml(data.serviceDate)}</div>
             <div><strong>Fällig bis:</strong> ${formatDate(data.dueDate)}</div>
           </div>
         </div>
@@ -2027,7 +2027,7 @@ function downloadInvoice() {
     <html>
     <head>
       <title>Rechnung ${escapeHtml(data.number)}</title>
-      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+      <link href="/fonts/fonts.css" rel="stylesheet">
       <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Inter', sans-serif; font-size: 12px; line-height: 1.5; color: #000; padding: 40px; }
@@ -2286,7 +2286,7 @@ function renderCustomers(customers) {
       <div class="customer-card" data-customer-id="${customer.id}">
         <div class="customer-avatar">${initials}</div>
         <div class="customer-info">
-          <h3>${escapeHtml(customer.name)}</h3>
+          <h3>${escapeHtml(customer.name || customer.email)}</h3>
           <p>${escapeHtml(customer.email)}</p>
           ${customer.company ? `<p class="company">${escapeHtml(customer.company)}</p>` : ''}
         </div>
@@ -2326,14 +2326,14 @@ async function openCustomerDetail(customerId) {
   try {
     const customer = await api(`/customers/${customerId}`);
 
-    document.getElementById('customer-modal-title').textContent = customer.name;
+    document.getElementById('customer-modal-title').textContent = customer.name || customer.email;
 
     const createdDate = new Date(customer.created_at).toLocaleDateString('de-DE');
 
     document.getElementById('customer-contact-info').innerHTML = `
       <div class="info-row">
         <span class="label">Name</span>
-        <span class="value">${escapeHtml(customer.name)}</span>
+        <span class="value">${escapeHtml(customer.name || '–')}</span>
       </div>
       <div class="info-row">
         <span class="label">E-Mail</span>
@@ -2382,6 +2382,18 @@ async function openCustomerDetail(customerId) {
       `;
     }
 
+    document.getElementById('edit-customer-btn').onclick = () => {
+      document.getElementById('customer-detail-modal').classList.remove('active');
+      openCustomerForm(customer);
+    };
+    document.getElementById('access-customer-btn').onclick = async () => {
+      if (!confirm(`Zugangslink an ${customer.email} senden?`)) return;
+      try {
+        await api(`/customers/${customer.id}/access`, { method: 'POST' });
+        showToast('Zugangslink gesendet', 'success');
+      } catch (e) { showToast(e.message, 'error'); }
+    };
+
     // Setup delete button
     document.getElementById('delete-customer-btn').onclick = () => deleteCustomer(customerId);
 
@@ -2394,12 +2406,12 @@ async function openCustomerDetail(customerId) {
 
 function viewRequestFromCustomer(requestId) {
   document.getElementById('customer-detail-modal').classList.remove('active');
-  showSection('request-detail');
+  document.querySelector('.nav-item[data-section="requests"]').click();
   openRequestDetail(requestId);
 }
 
 async function deleteCustomer(customerId) {
-  if (!confirm('Möchtest du diesen Kunden wirklich löschen? Alle zugehörigen Anfragen werden ebenfalls gelöscht.')) {
+  if (!confirm('Kunde wirklich löschen? Anfragen, Nachrichten und Termine werden mit gelöscht, Rechnungen bleiben erhalten.')) {
     return;
   }
 
@@ -2423,7 +2435,7 @@ document.getElementById('customer-search')?.addEventListener('input', (e) => {
   }
 
   const filtered = allCustomers.filter(c =>
-    c.name.toLowerCase().includes(query) ||
+    (c.name || '').toLowerCase().includes(query) ||
     c.email.toLowerCase().includes(query) ||
     (c.company && c.company.toLowerCase().includes(query))
   );
@@ -2443,8 +2455,6 @@ document.getElementById('customer-detail-modal')?.addEventListener('click', (e) 
 });
 
 // ==================== DASHBOARD ====================
-let revenueDonut = null;
-let projectsDonut = null;
 
 // Count-up-Animation fuer Kennzahlen
 function animateCount(el, target, opts = {}) {
@@ -2463,104 +2473,56 @@ function animateCount(el, target, opts = {}) {
   requestAnimationFrame(tick);
 }
 
-const DONUT_OPTS = {
-  cutout: '72%',
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: { legend: { display: false } },
-  animation: { animateRotate: true, duration: 850 },
-};
-
-function renderRevenueDonut(rev) {
-  const canvas = document.getElementById('revenue-donut');
-  if (!canvas || typeof Chart === 'undefined') return;
-  const paid = rev.paid || 0, open = rev.open || 0, overdue = rev.overdue || 0;
-  const empty = (paid + open + overdue) === 0;
-  if (revenueDonut) revenueDonut.destroy();
-  revenueDonut = new Chart(canvas, {
-    type: 'doughnut',
-    data: {
-      labels: ['Bezahlt', 'Offen', 'Überfällig'],
-      datasets: [{
-        data: empty ? [1] : [paid, open, overdue],
-        backgroundColor: empty ? ['rgba(255,255,255,0.05)'] : ['#46d3a2', '#f0b04a', '#ff7b7b'],
-        borderWidth: 0, hoverOffset: 6,
-      }],
-    },
-    options: { ...DONUT_OPTS, plugins: { legend: { display: false }, tooltip: { enabled: !empty } } },
-  });
+function todoRow(icon, tone, title, sub, section, id) {
+  return `<button class="todo-row" data-go="${section}"${id ? ` data-open="${id}"` : ''}>
+    <span class="todo-icon ${tone}">${iconSvg(icon)}</span>
+    <span class="todo-text"><b>${escapeHtml(title)}</b><span>${escapeHtml(sub)}</span></span>
+  </button>`;
 }
 
-async function renderProjectsDonut() {
-  const canvas = document.getElementById('projects-donut');
-  if (!canvas || typeof Chart === 'undefined') return;
-  let projects = [];
-  try { projects = await api('/projects'); } catch { projects = []; }
-  const done = projects.filter(p => p.status === 'completed').length;
-  const prog = projects.filter(p => p.status === 'in_progress').length;
-  const other = projects.length - done - prog;
-  const totalEl = document.getElementById('dash-pd-total');
-  if (totalEl) animateCount(totalEl, projects.length);
-  const legend = document.getElementById('projects-legend');
-  if (legend) {
-    legend.innerHTML = `
-      <div class="legend-row"><span class="legend-dot paid"></span><span class="legend-label">Abgeschlossen</span><span class="legend-value success">${done}</span></div>
-      <div class="legend-row"><span class="legend-dot open"></span><span class="legend-label">In Arbeit</span><span class="legend-value warning">${prog}</span></div>
-      ${other > 0 ? `<div class="legend-row"><span class="legend-dot muted"></span><span class="legend-label">Sonstige</span><span class="legend-value">${other}</span></div>` : ''}`;
-  }
-  const empty = projects.length === 0;
-  if (projectsDonut) projectsDonut.destroy();
-  projectsDonut = new Chart(canvas, {
-    type: 'doughnut',
-    data: {
-      labels: ['Abgeschlossen', 'In Arbeit', 'Sonstige'],
-      datasets: [{
-        data: empty ? [1] : [done, prog, other],
-        backgroundColor: empty ? ['rgba(255,255,255,0.05)'] : ['#46d3a2', '#f0b04a', 'rgba(255,255,255,0.14)'],
-        borderWidth: 0, hoverOffset: 6,
-      }],
-    },
-    options: { ...DONUT_OPTS, plugins: { legend: { display: false }, tooltip: { enabled: !empty } } },
-  });
+const day = d => d ? new Date(`${String(d).slice(0, 10)}T00:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }) : '–';
+
+function renderToday(todo) {
+  const rows = [
+    ...todo.invoices.map(i => todoRow('fa-euro-sign', 'bad', `Rechnung ${i.invoice_number} ist überfällig`, `${i.customer_name} · ${formatCurrency(i.total)}`, 'invoices', 'archive')),
+    ...todo.messages.map(m => todoRow('fa-comments', '', m.count === 1 ? 'Neue Nachricht' : `${m.count} neue Nachrichten`, m.customer, 'requests', m.id)),
+    ...todo.requests.map(r => todoRow('fa-inbox', 'warn', 'Neue Anfrage', `${r.customer} · ${getProjectTypeLabel(r.project_type)}`, 'requests', r.id)),
+    ...todo.appointments.filter(a => a.status === 'pending').map(a => todoRow('fa-calendar-check', 'warn', 'Terminwunsch bestätigen', `${a.customer} · ${day(a.date)}, ${a.time_slot}`, 'bookings')),
+    ...todo.bookings.map(b => todoRow('fa-calendar-check', 'warn', 'Neue Buchung', `${b.name} · ${day(b.date)}, ${b.time_slot}`, 'bookings')),
+    ...todo.quotes.map(q => todoRow('fa-file-alt', '', `Angebot ${q.quote_number} ohne Antwort`, `${q.customer_name} · ${formatCurrency(q.total)}`, 'invoices', 'archive')),
+  ];
+  document.getElementById('dash-todo').innerHTML = rows.join('') || '<p class="empty-text">Alles erledigt.</p>';
+  document.getElementById('todo-count').textContent = rows.length || '';
+
+  const next = todo.appointments.filter(a => a.status === 'confirmed').slice(0, 5);
+  document.getElementById('dash-upcoming').innerHTML = next.map(a => todoRow('fa-clock', '', `${day(a.date)}, ${a.time_slot}`, a.customer, 'bookings')).join('')
+    || '<p class="empty-text">Keine bestätigten Termine.</p>';
+
+  const unread = todo.messages.length + todo.requests.filter(r => !todo.messages.some(m => m.id === r.id)).length;
+  const badge = document.getElementById('request-badge');
+  badge.textContent = unread;
+  badge.classList.toggle('hidden', !unread);
 }
 
 async function loadDashboard() {
   try {
     const data = await api('/dashboard');
-
-    // Stats mit Count-up
-    animateCount(document.getElementById('dash-projects'), data.stats.projects);
-    animateCount(document.getElementById('dash-customers'), data.stats.customers);
+    document.getElementById('today-date').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
     animateCount(document.getElementById('dash-requests'), data.stats.openRequests);
-    animateCount(document.getElementById('dash-invoices'), data.stats.invoices);
-
-    // Revenue-Werte mit Count-up
-    animateCount(document.getElementById('dash-revenue-total'), data.revenue.total, { currency: true });
     animateCount(document.getElementById('dash-revenue-paid'), data.revenue.paid, { currency: true });
     animateCount(document.getElementById('dash-revenue-open'), data.revenue.open, { currency: true });
     animateCount(document.getElementById('dash-revenue-overdue'), data.revenue.overdue, { currency: true });
+    renderToday(data.todo);
 
-    // Donut-Charts
-    renderRevenueDonut(data.revenue);
-    renderProjectsDonut();
-
-    // Update activities
-    const activitiesContainer = document.getElementById('dash-activities');
-    if (data.activities && data.activities.length > 0) {
-      activitiesContainer.innerHTML = data.activities.map(activity => `
-        <div class="activity-item">
-          <div class="activity-icon">
-            ${iconSvg(getActivityIcon(activity.type))}
-          </div>
-          <div class="activity-content">
-            <div class="activity-text">${escapeHtml(activity.description)}</div>
-            <div class="activity-time">${formatDateTime(activity.created_at)}</div>
-          </div>
+    const activities = document.getElementById('dash-activities');
+    activities.innerHTML = data.activities?.length ? data.activities.slice(0, 6).map(activity => `
+      <div class="activity-item">
+        <div class="activity-icon">${iconSvg(getActivityIcon(activity.type))}</div>
+        <div class="activity-content">
+          <div class="activity-text">${escapeHtml(activity.description)}</div>
+          <div class="activity-time">${formatDateTime(activity.created_at)}</div>
         </div>
-      `).join('');
-    } else {
-      activitiesContainer.innerHTML = '<p class="empty-text">Keine Aktivitäten vorhanden</p>';
-    }
+      </div>`).join('') : '<p class="empty-text">Keine Aktivitäten vorhanden</p>';
   } catch (e) {
     console.error('Error loading dashboard:', e);
   }
@@ -2712,6 +2674,8 @@ async function loadInvoiceArchive() {
   try {
     allInvoices = await api('/invoices');
     renderInvoiceArchive(allInvoices);
+    updateArchiveStats();
+    loadQuoteArchive();
   } catch (e) {
     console.error('Error loading invoices:', e);
   }
@@ -2744,14 +2708,15 @@ function renderInvoiceArchive(invoices) {
         <span class="status-badge ${inv.status}">${getInvoiceStatusLabel(inv.status)}</span>
       </div>
       <div class="invoice-actions">
+        ${inv.status === 'storniert' ? '' : `
         <select onchange="updateInvoiceStatus(${inv.id}, this.value)" class="status-select">
           <option value="offen" ${inv.status === 'offen' ? 'selected' : ''}>Offen</option>
           <option value="bezahlt" ${inv.status === 'bezahlt' ? 'selected' : ''}>Bezahlt</option>
           <option value="überfällig" ${inv.status === 'überfällig' ? 'selected' : ''}>Überfällig</option>
         </select>
-        <button class="btn-icon danger" onclick="deleteInvoice(${inv.id})" title="Löschen">
-          <svg class="ic"><use href="#fa-trash"></use></svg>
-        </button>
+        <button class="btn-icon danger" onclick="cancelInvoice(${inv.id})" title="Stornieren">
+          <svg class="ic"><use href="#fa-ban"></use></svg>
+        </button>`}
       </div>
     </div>
   `).join('');
@@ -2772,12 +2737,11 @@ async function updateInvoiceStatus(id, status) {
   }
 }
 
-async function deleteInvoice(id) {
-  if (!confirm('Möchtest du diese Rechnung wirklich löschen?')) return;
-
+async function cancelInvoice(id) {
+  if (!confirm('Rechnung stornieren? Das lässt sich nicht rückgängig machen.')) return;
   try {
-    await api(`/invoices/${id}`, { method: 'DELETE' });
-    showToast('Rechnung gelöscht!', 'success');
+    await api(`/invoices/${id}`, { method: 'PUT', body: { status: 'storniert' } });
+    showToast('Rechnung storniert', 'success');
     loadInvoiceArchive();
     loadDashboard();
   } catch (e) {
@@ -2789,7 +2753,8 @@ function getInvoiceStatusLabel(status) {
   const labels = {
     'offen': 'Offen',
     'bezahlt': 'Bezahlt',
-    'überfällig': 'Überfällig'
+    'überfällig': 'Überfällig',
+    'storniert': 'Storniert'
   };
   return labels[status] || escapeHtml(status);
 }
@@ -2833,10 +2798,12 @@ async function saveInvoiceToArchive() {
         due_date: data.dueDate,
         notes: data.notes,
         items: data.items,
-        payment_link: data.paymentLink
+        payment_link: data.paymentLink,
+        service_date: data.serviceDate
       }
     });
     showToast('Rechnung gespeichert!', 'success');
+    fillNumber('invoice-number', '/invoices/next-number');
     loadDashboard();
   } catch (e) {
     showToast(e.message, 'error');
@@ -2909,10 +2876,8 @@ function initQuote() {
 
   // Generate quote number
   const numberInput = document.getElementById('quote-number');
-  if (numberInput && !numberInput.value) {
-    const year = new Date().getFullYear();
-    numberInput.value = `A-${year}-001`;
-  }
+  if (numberInput && !numberInput.value) fillNumber('quote-number', '/admin/quotes/next-number');
+  loadQuoteCustomers();
 
   // Load saved sender data from localStorage
   const savedSender = localStorage.getItem('invoiceSender');
@@ -3168,7 +3133,7 @@ function downloadQuote() {
     <html>
     <head>
       <title>Angebot ${escapeHtml(data.number)}</title>
-      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+      <link href="/fonts/fonts.css" rel="stylesheet">
       <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: 'Inter', sans-serif; font-size: 12px; line-height: 1.5; color: #000; padding: 40px; }
@@ -3229,7 +3194,7 @@ function filterInvoices() {
 }
 
 function updateArchiveStats() {
-  const totalCount = allInvoices.length;
+  const totalCount = allInvoices.filter(i => i.status !== 'storniert').length;
   const paidAmount = allInvoices.filter(i => i.status === 'bezahlt').reduce((sum, i) => sum + (i.total || 0), 0);
   const openAmount = allInvoices.filter(i => i.status === 'offen').reduce((sum, i) => sum + (i.total || 0), 0);
   const overdueAmount = allInvoices.filter(i => i.status === 'überfällig').reduce((sum, i) => sum + (i.total || 0), 0);
@@ -3454,8 +3419,10 @@ async function loadAnalytics() {
     const totalRev = (d.revenuePerMonth || []).reduce((s, m) => s + (m.revenue || 0), 0);
     set('an-revenue', totalRev.toLocaleString('de-DE') + ' €');
 
-    const grid = 'rgba(255,255,255,0.05)';
-    const axis = { ticks: { color: '#8aa39b', font: { size: 10 } }, grid: { color: grid } };
+    const css = getComputedStyle(document.documentElement);
+    const grid = css.getPropertyValue('--line').trim();
+    const label = css.getPropertyValue('--muted').trim();
+    const axis = { ticks: { color: label, font: { size: 10 } }, grid: { color: grid } };
     const barOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ...axis, grid: { display: false } }, y: { ...axis, beginAtZero: true } } };
     const mkBar = (id, labels, data, color) => {
       const c = document.getElementById(id); if (!c) return;
@@ -3466,7 +3433,7 @@ async function loadAnalytics() {
       const c = document.getElementById(id); if (!c) return;
       if (anCharts[id]) anCharts[id].destroy();
       const empty = data.reduce((a, b) => a + b, 0) === 0;
-      anCharts[id] = new Chart(c, { type: 'doughnut', data: { labels, datasets: [{ data: empty ? [1] : data, backgroundColor: empty ? [grid] : ['#8b99ff', '#46d3a2', '#f0b04a', '#c4a5ff', '#ff7b7b', '#5eead4'], borderWidth: 0, hoverOffset: 6 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { color: '#8aa39b', font: { size: 11 }, padding: 12, boxWidth: 12 } }, tooltip: { enabled: !empty } } } });
+      anCharts[id] = new Chart(c, { type: 'doughnut', data: { labels, datasets: [{ data: empty ? [1] : data, backgroundColor: empty ? [grid] : [css.getPropertyValue('--accent').trim(), '#12a574', '#e09a2b', '#9b72e0', '#e0606b', '#2bb3a3'], borderWidth: 0, hoverOffset: 6 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { color: label, font: { size: 11 }, padding: 12, boxWidth: 12 } }, tooltip: { enabled: !empty } } } });
     };
     const mo = a => (a || []).map(m => m.month);
     mkBar('an-requests-chart', mo(d.requestsPerMonth), (d.requestsPerMonth || []).map(m => m.count), '#8b99ff');
@@ -3529,7 +3496,7 @@ function renderRequestsBoard(requests) {
       <div class="kb-col-head"><span>${col.label}</span><span class="kb-count">${items.length}</span></div>
       ${items.length ? items.map(r => `<div class="kb-card" draggable="true" data-id="${r.id}" onclick="openRequestDetail(${r.id})">
         <div class="kb-card-type">${escapeHtml(KB_TYPE[r.project_type] || r.project_type || 'Projekt')}</div>
-        <div class="kb-card-name">${escapeHtml(r.customer_name || r.name || ('Anfrage #' + r.id))}</div>
+        <div class="kb-card-name">${escapeHtml(r.customer_name || r.email || ('Anfrage #' + r.id))}${r.unread ? ` <span class="unread-pill">${r.unread} neu</span>` : ''}</div>
         <div class="kb-card-meta">${escapeHtml(r.budget || '')}${r.created_at ? ' · ' + new Date(r.created_at).toLocaleDateString('de-DE') : ''}</div>
       </div>`).join('') : '<div class="kb-empty">–</div>'}
     </div>`;
@@ -4932,4 +4899,167 @@ function iconSvg(faClass, style) {
   const m = String(faClass || '').match(/fa-[a-z0-9-]+/);
   const id = m ? m[0] : 'fa-circle';
   return `<svg class="ic"${style ? ` style="${style}"` : ''}><use href="#${id}"></use></svg>`;
+}
+
+// ==================== NAVIGATION: SPRÜNGE, MOBIL ====================
+function setDrawer(open) {
+  document.querySelector('.sidebar').classList.toggle('open', open);
+  document.getElementById('side-backdrop').classList.toggle('open', open);
+}
+
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) {
+    const section = go.dataset.go;
+    if (section === 'more') return setDrawer(true);
+    document.querySelector(`.nav-item[data-section="${section}"]`)?.click();
+    const open = go.dataset.open;
+    if (open === 'archive') setTimeout(() => document.querySelector('.invoice-tab[data-tab="archive"]').click(), 150);
+    else if (open) openRequestDetail(Number(open));
+    return;
+  }
+  const nav = e.target.closest('.nav-item[data-section]');
+  if (e.target.id === 'side-backdrop' || nav) setDrawer(false);
+  if (nav) {
+    const section = nav.dataset.section;
+    const tabs = [...document.querySelectorAll('.mobile-tabs button')];
+    const known = tabs.some(t => t.dataset.go === section);
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.go === (known ? section : 'more')));
+    window.scrollTo(0, 0);
+  }
+});
+
+function toggleAdminTheme() {
+  window.toggleTheme();
+  if (document.getElementById('section-analytics').classList.contains('active')) loadAnalytics();
+}
+
+// ==================== KUNDEN ANLEGEN UND BEARBEITEN ====================
+function openCustomerForm(customer) {
+  const value = key => escAttr(customer?.[key] || '');
+  openModal(customer ? 'Kunde bearbeiten' : 'Kunde anlegen', `
+    <form id="customer-form">
+      <div class="form-group"><label>E-Mail</label><input type="email" name="email" required value="${value('email')}"></div>
+      <div class="form-group"><label>Name</label><input name="fullname" maxlength="80" value="${value('name')}"></div>
+      <div class="form-group"><label>Firma</label><input name="company" maxlength="120" value="${value('company')}"></div>
+      <div class="form-group"><label>Telefon</label><input name="phone" maxlength="40" value="${value('phone')}"></div>
+      ${customer ? '' : '<div class="form-group"><label><input type="checkbox" name="access" checked> Zugangslink fürs Kundenportal per E-Mail senden</label></div>'}
+      <button type="submit" class="btn-primary">Speichern</button>
+    </form>`);
+  document.getElementById('customer-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target.elements;
+    const body = { email: f.email.value, name: f.fullname.value, company: f.company.value, phone: f.phone.value, sendAccess: f.access?.checked };
+    try {
+      await api(customer ? `/customers/${customer.id}` : '/customers', { method: customer ? 'PUT' : 'POST', body });
+      closeModal();
+      showToast('Kunde gespeichert', 'success');
+      loadCustomers();
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+}
+
+// ==================== ANGEBOTE ====================
+async function fillNumber(inputId, endpoint) {
+  try {
+    const { number } = await api(endpoint);
+    document.getElementById(inputId).value = number;
+    if (inputId === 'invoice-number') updateInvoicePreview();
+    else updateQuotePreview();
+  } catch (e) { console.error(e); }
+}
+
+let quoteCustomers = [];
+async function loadQuoteCustomers() {
+  const select = document.getElementById('quote-to-customer');
+  try {
+    quoteCustomers = await api('/customers');
+    const current = select.value;
+    select.innerHTML = '<option value="">— Kein Portal-Zugang —</option>' +
+      quoteCustomers.map(c => `<option value="${c.id}">${escapeHtml(c.name ? `${c.name} · ${c.email}` : c.email)}</option>`).join('');
+    select.value = current;
+    select.onchange = () => {
+      const c = quoteCustomers.find(x => String(x.id) === select.value);
+      const name = document.getElementById('quote-to-name');
+      if (c) name.value = c.company || c.name || c.email;
+      updateQuotePreview();
+    };
+  } catch (e) { console.error(e); }
+}
+
+async function saveQuote(send) {
+  const data = getQuoteData();
+  if (!data.to.name || !data.items.length) return showToast('Bitte Empfänger und mindestens eine Position angeben', 'error');
+  const customerId = document.getElementById('quote-to-customer').value;
+  if (send && !customerId) return showToast('Zum Senden bitte einen Portal-Kunden auswählen', 'error');
+  if (send && !confirm('Angebot jetzt an den Kunden senden?')) return;
+  try {
+    await api('/admin/quotes', {
+      method: 'POST',
+      body: {
+        quote_number: data.number, customer_id: customerId, customer_name: data.to.name, customer_address: data.to.address,
+        title: data.project.title, description: data.project.description, amount: data.subtotal, tax: data.tax, total: data.total,
+        items: data.items, notes: data.notes, valid_until: data.validUntil, send,
+      },
+    });
+    showToast(send ? 'Angebot gesendet' : 'Entwurf gespeichert', 'success');
+    fillNumber('quote-number', '/admin/quotes/next-number');
+    loadDashboard();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+const QUOTE_LABELS = { entwurf: 'Entwurf', gesendet: 'Gesendet', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' };
+async function loadQuoteArchive() {
+  const list = document.getElementById('quote-archive-list');
+  try {
+    const quotes = await api('/admin/quotes');
+    list.innerHTML = quotes.map(q => `
+      <div class="invoice-archive-item ${q.status}">
+        <div class="invoice-info">
+          <h4>${escapeHtml(q.quote_number)}</h4>
+          <p>${escapeHtml(q.customer_name)}${q.title ? ` · ${escapeHtml(q.title)}` : ''}</p>
+          <span class="invoice-date">${q.response_note ? escapeHtml(q.response_note) : `Gültig bis ${day(q.valid_until)}`}</span>
+        </div>
+        <div class="invoice-amount">
+          <span class="amount">${formatCurrency(q.total)}</span>
+          <span class="status-badge ${q.status}">${QUOTE_LABELS[q.status] || escapeHtml(q.status)}</span>
+        </div>
+        <div class="invoice-actions">
+          ${q.status === 'entwurf' && q.customer_id ? `<button class="btn-icon" onclick="quoteAction(${q.id}, 'send')" title="Senden">${iconSvg('fa-paper-plane')}</button>` : ''}
+          ${q.status === 'angenommen' ? `<button class="btn-secondary" onclick="quoteToInvoice(${q.id})">Rechnung erstellen</button>`
+            : `<button class="btn-icon danger" onclick="quoteAction(${q.id}, 'delete')" title="Löschen">${iconSvg('fa-trash')}</button>`}
+        </div>
+      </div>`).join('') || '<p class="empty-text">Noch keine Angebote gespeichert.</p>';
+  } catch (e) { list.innerHTML = '<p class="empty-text">Angebote nicht abrufbar.</p>'; }
+}
+
+async function quoteAction(id, action) {
+  if (!confirm(action === 'send' ? 'Angebot an den Kunden senden?' : 'Angebot löschen?')) return;
+  try {
+    await api(`/admin/quotes/${id}${action === 'send' ? '/send' : ''}`, { method: action === 'send' ? 'POST' : 'DELETE' });
+    loadQuoteArchive();
+    loadDashboard();
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+// Angenommenes Angebot in den Rechnungsgenerator übernehmen
+async function quoteToInvoice(id) {
+  const q = (await api('/admin/quotes')).find(x => x.id === id);
+  if (!q) return;
+  document.querySelector('.invoice-tab[data-tab="generator"]').click();
+  const set = (field, value) => { document.getElementById(field).value = value || ''; };
+  set('invoice-to-name', q.customer_name);
+  set('invoice-to-address', q.customer_address);
+  set('invoice-to-customer', q.customer_id);
+  document.getElementById('invoice-kleinunternehmer').checked = !q.tax;
+  const container = document.getElementById('invoice-items');
+  while (container.querySelectorAll('.invoice-item').length < q.items.length) addInvoiceItem();
+  container.querySelectorAll('.invoice-item').forEach((row, i) => {
+    const item = q.items[i];
+    if (!item) return row.remove();
+    row.querySelector('.item-desc').value = item.desc || '';
+    row.querySelector('.item-qty').value = item.hours ?? 1;
+    row.querySelector('.item-price').value = item.rate ?? 0;
+  });
+  updateInvoicePreview();
 }

@@ -16,6 +16,7 @@ Leitfaden für Claude Code (claude.com/code) in diesem Repository.
 
 - `index.html`, `projekt-starten.html`, `maintenance.html` — öffentliche Seiten
 - `admin/` — Admin-Panel, `kunde/` — Kundenportal
+- `ui/` — gemeinsames Design (`ui.css`, `theme.js`); eigener nginx-Mount in `docker-compose.yml`
 - `api/` — Express-Backend (`server.js`)
 - `data/` — SQLite-Daten (git-ignored), `uploads/` — Uploads (git-ignored)
 - `nginx.conf`, `nginx-docker.conf`, `Dockerfile.backend`, `docker-compose.yml`

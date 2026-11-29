@@ -55,6 +55,7 @@ services:
       - ./maintenance.html:/usr/share/nginx/html/maintenance.html:ro
       - ./admin:/usr/share/nginx/html/admin:ro
       - ./kunde:/usr/share/nginx/html/kunde:ro
+      - ./ui:/usr/share/nginx/html/ui:ro
       - ./logo.png:/usr/share/nginx/html/logo.png:ro
       - ./favicon.svg:/usr/share/nginx/html/favicon.svg:ro
       - ./favicon.ico:/usr/share/nginx/html/favicon.ico:ro

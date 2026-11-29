@@ -104,8 +104,6 @@ async function initDatabase() {
   } catch (e) {
     // Column already exists, ignore
   }
-  // Zahlungslink pro Rechnung (Stripe Payment Link / PayPal.me / ...)
-  try { db.run("ALTER TABLE invoices ADD COLUMN payment_link TEXT"); } catch (e) {}
 
   db.run(`
     CREATE TABLE IF NOT EXISTS services (
@@ -359,7 +357,7 @@ async function initDatabase() {
       icon TEXT NOT NULL,
       category TEXT DEFAULT 'frontend',
       level INTEGER DEFAULT 80,
-      color TEXT DEFAULT '#00ff88',
+      color TEXT DEFAULT '#2133ff',
       sort_order INTEGER DEFAULT 0,
       is_active INTEGER DEFAULT 1,
       created_at TEXT DEFAULT (datetime('now'))
@@ -426,6 +424,46 @@ async function initDatabase() {
   // Add admin_notes column to project_requests if not exists
   try {
     db.run('ALTER TABLE project_requests ADD COLUMN admin_notes TEXT');
+  } catch (e) {}
+
+  // Bezahllink je Rechnung (muss nach dem Anlegen der Tabellen laufen)
+  try { db.run("ALTER TABLE invoices ADD COLUMN payment_link TEXT"); } catch (e) {}
+
+  // Leistungsdatum (§ 14 UStG)
+  try { db.run('ALTER TABLE invoices ADD COLUMN service_date TEXT'); } catch (e) {}
+
+  db.run(`
+    CREATE TABLE IF NOT EXISTS quotes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      quote_number TEXT NOT NULL UNIQUE,
+      customer_id INTEGER,
+      customer_name TEXT NOT NULL,
+      customer_address TEXT,
+      title TEXT,
+      description TEXT,
+      amount REAL NOT NULL,
+      tax REAL DEFAULT 0,
+      total REAL NOT NULL,
+      items TEXT,
+      notes TEXT,
+      valid_until TEXT,
+      status TEXT DEFAULT 'entwurf',
+      response_note TEXT,
+      responded_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+
+  // Lesestand des Admins je Anfrage
+  try {
+    db.run('ALTER TABLE project_requests ADD COLUMN admin_read_at TEXT');
+    db.run("UPDATE project_requests SET admin_read_at = datetime('now')");
+  } catch (e) {}
+
+  // Lesestand des Kunden je Anfrage - Bestand gilt beim Einführen als gelesen
+  try {
+    db.run('ALTER TABLE project_requests ADD COLUMN customer_read_at TEXT');
+    db.run("UPDATE project_requests SET customer_read_at = datetime('now')");
   } catch (e) {}
 
   // Add name and company to customers if not exists
@@ -1546,10 +1584,10 @@ app.post('/api/email/test', requireAuth, async (req, res) => {
       subject: 'Test-E-Mail - Mas0n1x Portfolio',
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-          <h2 style="color: #00ff88;">E-Mail-Konfiguration erfolgreich!</h2>
+          <h2 style="color: #2133ff;">E-Mail-Konfiguration erfolgreich!</h2>
           <p>Wenn du diese E-Mail erhältst, funktioniert deine E-Mail-Konfiguration korrekt.</p>
           <hr style="border: 1px solid #eee; margin: 20px 0;">
-          <p style="color: #888; font-size: 12px;">Diese E-Mail wurde automatisch vom Mas0n1x Portfolio Admin-Panel gesendet.</p>
+          <p style="color: #6a7483; font-size: 12px;">Diese E-Mail wurde automatisch vom Mas0n1x Portfolio Admin-Panel gesendet.</p>
         </div>
       `
     });
@@ -1692,8 +1730,8 @@ app.post('/api/customer/logout', (req, res) => {
 
 app.get('/api/customer/check', (req, res) => {
   if (req.session.customerId) {
-    const customer = dbGet('SELECT id, email, phone FROM customers WHERE id = ?', [req.session.customerId]);
-    res.json({ authenticated: true, customer });
+    const customer = dbGet('SELECT id, email, phone, name, company FROM customers WHERE id = ?', [req.session.customerId]);
+    res.json({ authenticated: true, customer, viaMagic: !!req.session.viaMagic });
   } else {
     res.json({ authenticated: false });
   }
@@ -1709,10 +1747,9 @@ function createMagicLink(customerId) {
   return token;
 }
 
-function siteBase(req) {
+function siteBase() {
   const fromSettings = dbGet("SELECT value FROM settings WHERE key='site_url'")?.value;
-  if (fromSettings) return fromSettings.replace(/\/$/, '');
-  return `${req.protocol}://${req.get('host')}`;
+  return (fromSettings || SITE_URL).replace(/\/$/, '');
 }
 
 // Magic-Link einlösen → Kunde anmelden und ins Portal weiterleiten.
@@ -1724,10 +1761,68 @@ app.get('/api/customer/magic/:token', (req, res) => {
   req.session.regenerate((err) => {
     if (err) return res.redirect('/kunde/?magic=error');
     req.session.customerId = ml.customer_id;
+    req.session.viaMagic = true; // darf ohne altes Passwort ein neues setzen
     const c = dbGet('SELECT email FROM customers WHERE id = ?', [ml.customer_id]);
     if (c) req.session.customerEmail = c.email;
     res.redirect('/kunde/');
   });
+});
+
+function sendAccessMail(customerId, email, name) {
+  const link = `${siteBase()}/api/customer/magic/${createMagicLink(customerId)}`;
+  return sendNotificationEmail(email, 'Dein Zugang zum Kundenportal',
+    `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0a0d12;">
+       <h2 style="color:#2133ff;">Dein Zugangslink</h2>
+       <p>Hallo${name ? ` ${esc(name)}` : ''},</p>
+       <p>mit diesem Link kommst du ohne Passwort in dein Kundenportal. Unter „Konto“ kannst du ein neues Passwort festlegen.</p>
+       <p><a href="${link}" style="display:inline-block;background:#2133ff;color:#fff;padding:13px 24px;border-radius:999px;text-decoration:none;">Zum Kundenportal</a></p>
+       <p style="color:#76808e;font-size:12px;">Der Link ist 14 Tage gültig. Wenn du ihn nicht erwartet hast, ignoriere diese Mail.</p>
+     </div>`);
+}
+
+// Neuen Zugangslink anfordern. Antwort ist immer gleich, damit niemand Konten abfragen kann.
+app.post('/api/customer/magic-link', formRateLimit, (req, res) => {
+  const mail = String(req.body?.email || '').trim().toLowerCase();
+  if (!EMAIL_RE.test(mail)) return res.status(400).json({ error: 'Bitte eine gültige E-Mail-Adresse angeben.' });
+  const customer = dbGet('SELECT id, name FROM customers WHERE email = ?', [mail]);
+  if (customer) sendAccessMail(customer.id, mail, customer.name).catch(e => console.error('Zugangslink-Mail:', e.message));
+  res.json({ success: true });
+});
+
+app.put('/api/customer/profile', requireCustomerAuth, (req, res) => {
+  const clean = (v, max) => String(v || '').trim().slice(0, max) || null;
+  dbRun('UPDATE customers SET name = ?, company = ?, phone = ? WHERE id = ?',
+    [clean(req.body.name, 80), clean(req.body.company, 120), clean(req.body.phone, 40), req.session.customerId]);
+  res.json({ success: true });
+});
+
+app.post('/api/customer/password', requireCustomerAuth, loginRateLimit, (req, res) => {
+  const { password, currentPassword } = req.body;
+  if (String(password || '').length < 8) return res.status(400).json({ error: 'Das Passwort muss mindestens 8 Zeichen lang sein.' });
+  const customer = dbGet('SELECT password_hash FROM customers WHERE id = ?', [req.session.customerId]);
+  if (!customer) return res.status(404).json({ error: 'Konto nicht gefunden' });
+  if (!req.session.viaMagic && !bcrypt.compareSync(String(currentPassword || ''), customer.password_hash)) {
+    registerLoginFail(req);
+    return res.status(400).json({ error: 'Das aktuelle Passwort stimmt nicht.' });
+  }
+  dbRun('UPDATE customers SET password_hash = ? WHERE id = ?', [bcrypt.hashSync(String(password), 10), req.session.customerId]);
+  delete req.session.viaMagic;
+  res.json({ success: true });
+});
+
+// Kunde sagt einen eigenen, noch anstehenden Termin ab.
+app.delete('/api/customer/appointments/:id', requireCustomerAuth, (req, res) => {
+  const apt = dbGet(`SELECT a.*, c.email, c.name FROM appointments a JOIN customers c ON c.id = a.customer_id
+    WHERE a.id = ? AND a.customer_id = ? AND a.status IN ('pending', 'confirmed') AND a.date >= date('now')`,
+    [parseInt(req.params.id), req.session.customerId]);
+  if (!apt) return res.status(404).json({ error: 'Dieser Termin kann nicht abgesagt werden.' });
+  dbRun("UPDATE appointments SET status = 'cancelled' WHERE id = ?", [apt.id]);
+  adminNotify('booking', {
+    subject: 'Termin abgesagt',
+    html: `<h2>Termin abgesagt</h2><p>${esc(apt.name || apt.email)} hat den Termin am ${esc(apt.date)} um ${esc(apt.time_slot)} abgesagt.</p>`,
+    discordText: `Termin abgesagt: ${apt.name || apt.email} — ${apt.date} ${apt.time_slot} Uhr`
+  }, { email: true, discord: true });
+  res.json({ success: true });
 });
 
 // Öffentliche Projektanfrage OHNE Pflicht-Registrierung. Legt bei Bedarf einen
@@ -1771,14 +1866,14 @@ app.post('/api/requests/public', formRateLimit, (req, res) => {
 
   // Magic-Link an den Kunden mailen.
   const token = createMagicLink(customerId);
-  const link = `${siteBase(req)}/api/customer/magic/${token}`;
+  const link = `${siteBase()}/api/customer/magic/${token}`;
   sendNotificationEmail(mail, 'Deine Projektanfrage ist eingegangen',
-    `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#111;color:#fff;">
-       <h2 style="color:#00ff88;">Danke für deine Anfrage!</h2>
+    `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#0a0d12;">
+       <h2 style="color:#2133ff;">Danke für deine Anfrage!</h2>
        <p>Hallo${name ? ` ${esc(name)}` : ''},</p>
        <p>wir haben deine Projektanfrage erhalten und melden uns zeitnah. Über den folgenden Link kommst du jederzeit in dein Kundenportal – ganz ohne Passwort:</p>
-       <p><a href="${link}" style="display:inline-block;background:#00ff88;color:#000;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Zum Kundenportal →</a></p>
-       <p style="color:#888;font-size:12px;">Der Link ist 14 Tage gültig. Im Portal kannst du auch ein eigenes Passwort festlegen.</p>
+       <p><a href="${link}" style="display:inline-block;background:#2133ff;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Zum Kundenportal →</a></p>
+       <p style="color:#6a7483;font-size:12px;">Der Link ist 14 Tage gültig. Im Portal kannst du auch ein eigenes Passwort festlegen.</p>
      </div>`
   ).catch(e => console.error('Magic-Link-Mail:', e.message));
 
@@ -1873,10 +1968,12 @@ app.post('/api/requests', requireCustomerAuth, (req, res) => {
 
 app.get('/api/requests', requireCustomerAuth, (req, res) => {
   const requests = dbAll(
-    'SELECT * FROM project_requests WHERE customer_id = ? ORDER BY created_at DESC',
+    `SELECT pr.*, (SELECT COUNT(*) FROM messages m WHERE m.request_id = pr.id AND m.sender_type = 'admin'
+       AND m.created_at > COALESCE(pr.customer_read_at, '')) AS unread
+     FROM project_requests pr WHERE pr.customer_id = ? ORDER BY pr.created_at DESC`,
     [req.session.customerId]
   );
-  res.json(requests);
+  res.json(requests.map(({ admin_notes, ...r }) => r));
 });
 
 app.get('/api/requests/:id', requireCustomerAuth, (req, res) => {
@@ -1889,14 +1986,17 @@ app.get('/api/requests/:id', requireCustomerAuth, (req, res) => {
     return res.status(404).json({ error: 'Anfrage nicht gefunden' });
   }
 
-  res.json(request);
+  const { admin_notes, ...visible } = request;
+  res.json(visible);
 });
 
 // ==================== ADMIN REQUEST MANAGEMENT ====================
 
 app.get('/api/admin/requests', requireAuth, (req, res) => {
   const requests = dbAll(`
-    SELECT pr.*, c.email, c.phone
+    SELECT pr.*, c.email, c.phone, c.name as customer_name,
+      (SELECT COUNT(*) FROM messages m WHERE m.request_id = pr.id AND m.sender_type = 'customer'
+        AND m.created_at > COALESCE(pr.admin_read_at, '')) AS unread
     FROM project_requests pr
     JOIN customers c ON pr.customer_id = c.id
     ORDER BY pr.created_at DESC
@@ -2035,6 +2135,16 @@ app.get('/api/requests/:id/messages', (req, res) => {
     ORDER BY m.created_at ASC
   `, [requestId]);
 
+  if (req.session.authenticated) {
+    const fresh = dbGet(`SELECT COUNT(*) AS n FROM messages m JOIN project_requests pr ON pr.id = m.request_id
+      WHERE m.request_id = ? AND m.sender_type = 'customer' AND m.created_at > COALESCE(pr.admin_read_at, '')`, [requestId]);
+    if (fresh?.n) dbRun("UPDATE project_requests SET admin_read_at = datetime('now') WHERE id = ?", [requestId]);
+  } else {
+    const unread = dbGet(`SELECT COUNT(*) AS n FROM messages m JOIN project_requests pr ON pr.id = m.request_id
+      WHERE m.request_id = ? AND m.sender_type = 'admin' AND m.created_at > COALESCE(pr.customer_read_at, '')`, [requestId]);
+    if (unread?.n) dbRun("UPDATE project_requests SET customer_read_at = datetime('now') WHERE id = ?", [requestId]);
+  }
+
   res.json(messages);
 });
 
@@ -2087,12 +2197,12 @@ app.post('/api/requests/:id/messages', requireRequestAccess, requestUpload.singl
     if (r?.email) {
       const base = (dbGet("SELECT value FROM settings WHERE key='site_url'")?.value || SITE_URL).replace(/\/$/, '');
       sendNotificationEmail(r.email, 'Neue Antwort zu deiner Projektanfrage',
-        `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#111;color:#fff;">
-           <h2 style="color:#00ff88;">Neue Nachricht</h2>
+        `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#0a0d12;">
+           <h2 style="color:#2133ff;">Neue Nachricht</h2>
            <p>Hallo${r.name ? ` ${esc(r.name)}` : ''},</p>
            <p>es gibt eine neue Antwort zu deiner Projektanfrage:</p>
-           <blockquote style="border-left:3px solid #00ff88;padding-left:12px;color:#ccc;">${esc(content)}</blockquote>
-           <p><a href="${base}/kunde" style="color:#00ff88;">Im Kundenportal antworten →</a></p>
+           <blockquote style="border-left:3px solid #2133ff;padding-left:12px;color:#475262;">${esc(content)}</blockquote>
+           <p><a href="${base}/kunde" style="color:#2133ff;">Im Kundenportal antworten →</a></p>
          </div>`
       ).catch(e => console.error('Kunden-Antwort-Mail:', e.message));
     }
@@ -2196,7 +2306,7 @@ app.get('/api/customers', requireAuth, (req, res) => {
     FROM customers c
     ORDER BY c.created_at DESC
   `);
-  res.json(customers);
+  res.json(customers.map(({ password_hash, ...c }) => c));
 });
 
 // Get single customer with all details
@@ -2215,10 +2325,50 @@ app.get('/api/customers/:id', requireAuth, (req, res) => {
     ORDER BY created_at DESC
   `, [req.params.id]);
 
-  res.json({ ...customer, requests });
+  const { password_hash, ...visible } = customer;
+  res.json({ ...visible, requests });
 });
 
 // Delete customer
+// ---- Kunden selbst anlegen und pflegen
+function customerFields(body) {
+  const clean = (v, max) => String(v || '').trim().slice(0, max) || null;
+  return {
+    email: String(body.email || '').trim().toLowerCase(),
+    name: clean(body.name, 80), company: clean(body.company, 120), phone: clean(body.phone, 40),
+  };
+}
+
+app.post('/api/customers', requireAuth, (req, res) => {
+  const f = customerFields(req.body);
+  if (!EMAIL_RE.test(f.email)) return res.status(400).json({ error: 'Bitte eine gültige E-Mail-Adresse angeben.' });
+  if (dbGet('SELECT id FROM customers WHERE email = ?', [f.email])) return res.status(409).json({ error: 'Diese E-Mail gibt es schon.' });
+  const hash = bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10);
+  const r = dbRun('INSERT INTO customers (email, password_hash, name, company, phone) VALUES (?, ?, ?, ?, ?)',
+    [f.email, hash, f.name, f.company, f.phone]);
+  logActivity('customer_registered', `Kunde angelegt: ${f.name || f.email}`, 'customer', r.lastInsertRowid);
+  if (req.body.sendAccess) sendAccessMail(r.lastInsertRowid, f.email, f.name).catch(e => console.error('Zugangslink-Mail:', e.message));
+  res.json({ success: true, id: r.lastInsertRowid });
+});
+
+app.put('/api/customers/:id', requireAuth, (req, res) => {
+  const f = customerFields(req.body);
+  const id = parseInt(req.params.id);
+  if (!EMAIL_RE.test(f.email)) return res.status(400).json({ error: 'Bitte eine gültige E-Mail-Adresse angeben.' });
+  if (!dbGet('SELECT id FROM customers WHERE id = ?', [id])) return res.status(404).json({ error: 'Kunde nicht gefunden' });
+  if (dbGet('SELECT id FROM customers WHERE email = ? AND id != ?', [f.email, id])) return res.status(409).json({ error: 'Diese E-Mail gibt es schon.' });
+  dbRun('UPDATE customers SET email = ?, name = ?, company = ?, phone = ? WHERE id = ?', [f.email, f.name, f.company, f.phone, id]);
+  res.json({ success: true });
+});
+
+app.post('/api/customers/:id/access', requireAuth, async (req, res) => {
+  const c = dbGet('SELECT id, email, name FROM customers WHERE id = ?', [parseInt(req.params.id)]);
+  if (!c) return res.status(404).json({ error: 'Kunde nicht gefunden' });
+  const sent = await sendAccessMail(c.id, c.email, c.name).catch(() => false);
+  if (sent === false) return res.status(502).json({ error: 'Mail konnte nicht gesendet werden. E-Mail-Einstellungen prüfen.' });
+  res.json({ success: true });
+});
+
 app.delete('/api/customers/:id', requireAuth, (req, res) => {
   const customer = dbAll('SELECT * FROM customers WHERE id = ?', [req.params.id])[0];
 
@@ -2229,6 +2379,11 @@ app.delete('/api/customers/:id', requireAuth, (req, res) => {
   // Delete all related data
   dbRun('DELETE FROM messages WHERE request_id IN (SELECT id FROM project_requests WHERE customer_id = ?)', [req.params.id]);
   dbRun('DELETE FROM project_requests WHERE customer_id = ?', [req.params.id]);
+  dbRun('DELETE FROM appointments WHERE customer_id = ?', [req.params.id]);
+  dbRun('DELETE FROM magic_links WHERE customer_id = ?', [req.params.id]);
+  dbRun("DELETE FROM quotes WHERE customer_id = ? AND status = 'entwurf'", [req.params.id]);
+  // Rechnungen bleiben (Aufbewahrungspflicht), nur die Verknüpfung entfällt
+  dbRun('UPDATE invoices SET customer_id = NULL WHERE customer_id = ?', [req.params.id]);
   dbRun('DELETE FROM customers WHERE id = ?', [req.params.id]);
 
   res.json({ success: true });
@@ -2247,6 +2402,7 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
   const today = new Date().toISOString().split('T')[0];
 
   revenueData.forEach(inv => {
+    if (inv.status === 'storniert') return;
     totalRevenue += inv.total || 0;
     if (inv.status === 'bezahlt') {
       paidRevenue += inv.total || 0;
@@ -2268,7 +2424,21 @@ app.get('/api/dashboard', requireAuth, (req, res) => {
       open: openRevenue,
       overdue: overdueRevenue
     },
-    activities
+    activities,
+    todo: {
+      messages: dbAll(`SELECT pr.id, COALESCE(c.name, c.email) AS customer, COUNT(m.id) AS count
+        FROM messages m JOIN project_requests pr ON pr.id = m.request_id JOIN customers c ON c.id = pr.customer_id
+        WHERE m.sender_type = 'customer' AND m.created_at > COALESCE(pr.admin_read_at, '') GROUP BY pr.id`),
+      requests: dbAll(`SELECT pr.id, COALESCE(c.name, c.email) AS customer, pr.project_type, pr.created_at
+        FROM project_requests pr JOIN customers c ON c.id = pr.customer_id WHERE pr.status = 'new' ORDER BY pr.created_at`),
+      appointments: dbAll(`SELECT a.id, COALESCE(c.name, c.email) AS customer, a.date, a.time_slot, a.status
+        FROM appointments a JOIN customers c ON c.id = a.customer_id
+        WHERE a.status IN ('pending', 'confirmed') AND a.date >= date('now') ORDER BY a.date, a.time_slot`),
+      bookings: dbAll("SELECT id, name, date, time_slot FROM bookings WHERE status = 'neu' ORDER BY date, time_slot"),
+      invoices: dbAll(`SELECT id, invoice_number, customer_name, total, due_date, status FROM invoices
+        WHERE status = 'überfällig' OR (status = 'offen' AND due_date < date('now')) ORDER BY due_date`),
+      quotes: dbAll("SELECT id, quote_number, customer_name, total, valid_until FROM quotes WHERE status = 'gesendet' ORDER BY id"),
+    }
   });
 });
 
@@ -2280,8 +2450,27 @@ app.get('/api/invoices', requireAuth, (req, res) => {
 });
 
 // Create invoice
+// Fortlaufende Nummer je Jahr, z.B. 2026-004 bzw. A-2026-004
+function nextNumber(table, column, prefix) {
+  const start = `${prefix}${new Date().getFullYear()}-`;
+  const max = dbAll(`SELECT ${column} AS n FROM ${table} WHERE ${column} LIKE ?`, [`${start}%`])
+    .reduce((m, r) => Math.max(m, parseInt(String(r.n).slice(start.length), 10) || 0), 0);
+  return start + String(max + 1).padStart(3, '0');
+}
+
+app.get('/api/invoices/next-number', requireAuth, (req, res) => {
+  res.json({ number: nextNumber('invoices', 'invoice_number', '') });
+});
+
 app.post('/api/invoices', requireAuth, (req, res) => {
   const { invoice_number, customer_id, customer_email, customer_name, customer_address, amount, tax, total, status, due_date, notes, items, payment_link } = req.body;
+
+  if (!String(invoice_number || '').trim() || !String(customer_name || '').trim()) {
+    return res.status(400).json({ error: 'Rechnungsnummer und Kundenname sind Pflicht.' });
+  }
+  if (dbGet('SELECT id FROM invoices WHERE invoice_number = ?', [String(invoice_number).trim()])) {
+    return res.status(409).json({ error: `Rechnungsnummer ${invoice_number} ist schon vergeben.` });
+  }
 
   // Kunden-Zuordnung: explizite customer_id bevorzugt, sonst per E-Mail einem registrierten
   // Kunden zuordnen — sonst erscheint die Rechnung nicht im Kundenportal.
@@ -2292,9 +2481,9 @@ app.post('/api/invoices', requireAuth, (req, res) => {
   }
 
   const result = dbRun(
-    `INSERT INTO invoices (invoice_number, customer_id, customer_name, customer_address, amount, tax, total, status, due_date, notes, items, payment_link)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [invoice_number, cid, customer_name, customer_address, amount, tax, total, status || 'offen', due_date, notes, JSON.stringify(items), payment_link || null]
+    `INSERT INTO invoices (invoice_number, customer_id, customer_name, customer_address, amount, tax, total, status, due_date, notes, items, payment_link, service_date)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [String(invoice_number).trim(), cid, customer_name, customer_address || null, amount || 0, tax || 0, total || 0, status || 'offen', due_date || null, notes || null, JSON.stringify(items || []), payment_link || null, String(req.body.service_date || '').slice(0, 60) || null]
   );
 
   // Log activity
@@ -2310,20 +2499,20 @@ app.post('/api/invoices', requireAuth, (req, res) => {
       const base = (dbGet("SELECT value FROM settings WHERE key='site_url'")?.value || SITE_URL).replace(/\/$/, '');
       const totalStr = Number(total || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 });
       const payBtn = payment_link
-        ? `<p><a href="${esc(payment_link)}" style="display:inline-block;background:#00ff88;color:#000;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Jetzt bezahlen →</a></p>`
+        ? `<p><a href="${esc(payment_link)}" style="display:inline-block;background:#2133ff;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Jetzt bezahlen →</a></p>`
         : '';
       sendNotificationEmail(cust.email, `Neue Rechnung ${invoice_number}`,
-        `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;background:#111;color:#fff;">
-           <h2 style="color:#00ff88;">Neue Rechnung</h2>
+        `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;color:#0a0d12;">
+           <h2 style="color:#2133ff;">Neue Rechnung</h2>
            <p>Hallo${cust.name ? ` ${esc(cust.name)}` : ''},</p>
            <p>du hast eine neue Rechnung erhalten:</p>
-           <div style="background:#1a1a1a;padding:16px;border-radius:8px;margin:16px 0;">
+           <div style="background:#eceef2;padding:16px;border-radius:8px;margin:16px 0;">
              <p><strong>Rechnungsnummer:</strong> ${esc(invoice_number)}</p>
              <p><strong>Betrag:</strong> ${totalStr} EUR</p>
              ${due_date ? `<p><strong>Fällig:</strong> ${esc(due_date)}</p>` : ''}
            </div>
            ${payBtn}
-           <p><a href="${base}/kunde" style="color:#00ff88;">Rechnung im Kundenportal ansehen →</a></p>
+           <p><a href="${base}/kunde" style="color:#2133ff;">Rechnung im Kundenportal ansehen →</a></p>
          </div>`
       ).catch(e => console.error('Rechnungs-Mail:', e.message));
     }
@@ -2338,6 +2527,9 @@ app.put('/api/invoices/:id', requireAuth, (req, res) => {
   const inv = dbGet('SELECT * FROM invoices WHERE id = ?', [req.params.id]);
   if (!inv) return res.status(404).json({ error: 'Rechnung nicht gefunden' });
   const newStatus = status !== undefined ? status : inv.status;
+  if (!['offen', 'bezahlt', 'überfällig', 'storniert'].includes(newStatus)) return res.status(400).json({ error: 'Unbekannter Status' });
+  if (inv.status === 'storniert' && newStatus !== 'storniert') return res.status(400).json({ error: 'Eine stornierte Rechnung bleibt storniert.' });
+  if (newStatus === 'storniert' && inv.status !== 'storniert') logActivity('invoice_created', `Rechnung ${inv.invoice_number} storniert`, 'invoice', inv.id);
   dbRun(
     'UPDATE invoices SET status = ?, paid_date = ?, payment_link = ? WHERE id = ?',
     [
@@ -2360,13 +2552,13 @@ app.put('/api/invoices/:id', requireAuth, (req, res) => {
       dbAll('SELECT * FROM settings').forEach(s => { settings[s.key] = s.value; });
       const total = Number(inv.total || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 });
       const html = `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #111; color: #fff;">
-          <div style="text-align:center; margin-bottom:30px;"><h1 style="color:#00ff88;">Zahlung erhalten</h1></div>
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #0a0d12;">
+          <div style="text-align:center; margin-bottom:30px;"><h1 style="color:#2133ff;">Zahlung erhalten</h1></div>
           <p>Hallo${customer.name ? ` ${customer.name}` : ''},</p>
           <p>vielen Dank! Wir haben deine Zahlung zur Rechnung <strong>${esc(inv.invoice_number)}</strong> über <strong>${total} EUR</strong> erhalten.</p>
           <p>Die Rechnung ist damit vollständig beglichen.</p>
-          <hr style="border:1px solid #333; margin:30px 0;">
-          <p style="color:#888; font-size:12px;">Mit freundlichen Grüßen<br>${esc(settings.impressum_name || settings.smtp_from_name || 'Mas0n1x')}</p>
+          <hr style="border:1px solid #d3d8e0; margin:30px 0;">
+          <p style="color:#6a7483; font-size:12px;">Mit freundlichen Grüßen<br>${esc(settings.impressum_name || settings.smtp_from_name || 'Mas0n1x')}</p>
         </div>`;
       sendNotificationEmail(customer.email, `Zahlungsbestätigung – Rechnung ${inv.invoice_number}`, html)
         .then(ok => { if (ok) dbRun('INSERT INTO email_logs (type, recipient, subject, entity_type, entity_id) VALUES (?,?,?,?,?)', ['payment_confirmation', customer.email, `Zahlungsbestätigung ${inv.invoice_number}`, 'invoice', inv.id]); })
@@ -2379,8 +2571,98 @@ app.put('/api/invoices/:id', requireAuth, (req, res) => {
 
 // Delete invoice
 app.delete('/api/invoices/:id', requireAuth, (req, res) => {
-  dbRun('DELETE FROM invoices WHERE id = ?', [req.params.id]);
+  res.status(405).json({ error: 'Rechnungen werden nicht gelöscht, sondern storniert.' });
+});
+
+// ==================== ANGEBOTE ====================
+const quoteRow = q => { let items = []; try { items = JSON.parse(q.items || '[]'); } catch (e) {} return { ...q, items }; };
+
+function businessData() {
+  const g = k => dbGet('SELECT value FROM settings WHERE key = ?', [k])?.value || '';
+  return { name: g('impressum_name'), street: g('impressum_street'), zip: g('impressum_zip'), city: g('impressum_city'), email: g('impressum_email'), vatid: g('impressum_vatid'), bank: g('bank_name'), iban: g('bank_iban'), bic: g('bank_bic') };
+}
+
+function mailQuote(quote) {
+  const c = quote.customer_id && dbGet('SELECT email, name FROM customers WHERE id = ?', [quote.customer_id]);
+  if (!c?.email) return;
+  sendNotificationEmail(c.email, `Angebot ${quote.quote_number}`,
+    `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#0a0d12;">
+       <h2 style="color:#2133ff;">Dein Angebot</h2>
+       <p>Hallo${c.name ? ` ${esc(c.name)}` : ''},</p>
+       <p>im Kundenportal liegt Angebot <strong>${esc(quote.quote_number)}</strong> über ${Number(quote.total).toLocaleString('de-DE', { minimumFractionDigits: 2 })} € für dich bereit. Du kannst es dort annehmen oder ablehnen.</p>
+       <p><a href="${siteBase()}/kunde/#/rechnungen" style="display:inline-block;background:#2133ff;color:#fff;padding:13px 24px;border-radius:999px;text-decoration:none;">Angebot ansehen</a></p>
+     </div>`).catch(e => console.error('Angebots-Mail:', e.message));
+}
+
+app.get('/api/admin/quotes', requireAuth, (req, res) => {
+  res.json(dbAll('SELECT * FROM quotes ORDER BY id DESC').map(quoteRow));
+});
+
+app.get('/api/admin/quotes/next-number', requireAuth, (req, res) => {
+  res.json({ number: nextNumber('quotes', 'quote_number', 'A-') });
+});
+
+app.post('/api/admin/quotes', requireAuth, (req, res) => {
+  const b = req.body;
+  const number = String(b.quote_number || '').trim();
+  if (!number || !String(b.customer_name || '').trim()) return res.status(400).json({ error: 'Angebotsnummer und Kundenname sind Pflicht.' });
+  if (dbGet('SELECT id FROM quotes WHERE quote_number = ?', [number])) return res.status(409).json({ error: `Angebotsnummer ${number} ist schon vergeben.` });
+  const customerId = parseInt(b.customer_id) || null;
+  if (b.send && !customerId) return res.status(400).json({ error: 'Zum Senden bitte einen Portal-Kunden auswählen.' });
+  const r = dbRun(`INSERT INTO quotes (quote_number, customer_id, customer_name, customer_address, title, description, amount, tax, total, items, notes, valid_until, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [number, customerId, b.customer_name, b.customer_address || null, b.title || null, b.description || null,
+     b.amount || 0, b.tax || 0, b.total || 0, JSON.stringify(b.items || []), b.notes || null, b.valid_until || null, b.send ? 'gesendet' : 'entwurf']);
+  logActivity('invoice_created', `Angebot ${number} ${b.send ? 'gesendet' : 'gespeichert'}`, 'quote', r.lastInsertRowid);
+  if (b.send) mailQuote({ ...b, customer_id: customerId, quote_number: number });
+  res.json({ success: true, id: r.lastInsertRowid });
+});
+
+app.post('/api/admin/quotes/:id/send', requireAuth, (req, res) => {
+  const q = dbGet('SELECT * FROM quotes WHERE id = ?', [parseInt(req.params.id)]);
+  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (q.status !== 'entwurf') return res.status(400).json({ error: 'Dieses Angebot wurde schon gesendet.' });
+  if (!q.customer_id) return res.status(400).json({ error: 'Kein Portal-Kunde verknüpft.' });
+  dbRun("UPDATE quotes SET status = 'gesendet' WHERE id = ?", [q.id]);
+  mailQuote(q);
   res.json({ success: true });
+});
+
+app.delete('/api/admin/quotes/:id', requireAuth, (req, res) => {
+  const q = dbGet('SELECT status FROM quotes WHERE id = ?', [parseInt(req.params.id)]);
+  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  if (q.status === 'angenommen') return res.status(400).json({ error: 'Angenommene Angebote bleiben erhalten.' });
+  dbRun('DELETE FROM quotes WHERE id = ?', [parseInt(req.params.id)]);
+  res.json({ success: true });
+});
+
+app.get('/api/customer/quotes', requireCustomerAuth, (req, res) => {
+  res.json(dbAll("SELECT * FROM quotes WHERE customer_id = ? AND status != 'entwurf' ORDER BY id DESC", [req.session.customerId]).map(quoteRow));
+});
+
+app.get('/api/customer/quotes/:id', requireCustomerAuth, (req, res) => {
+  const q = dbGet("SELECT * FROM quotes WHERE id = ? AND customer_id = ? AND status != 'entwurf'", [parseInt(req.params.id), req.session.customerId]);
+  if (!q) return res.status(404).json({ error: 'Angebot nicht gefunden' });
+  res.json({ ...quoteRow(q), business: businessData() });
+});
+
+app.post('/api/customer/quotes/:id/respond', requireCustomerAuth, (req, res) => {
+  const q = dbGet("SELECT * FROM quotes WHERE id = ? AND customer_id = ? AND status = 'gesendet'", [parseInt(req.params.id), req.session.customerId]);
+  if (!q) return res.status(404).json({ error: 'Dieses Angebot ist nicht mehr offen.' });
+  const accept = req.body.accept === true;
+  if (accept && q.valid_until && q.valid_until < new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({ error: 'Das Angebot ist abgelaufen. Schreib mir für ein neues.' });
+  }
+  const status = accept ? 'angenommen' : 'abgelehnt';
+  dbRun("UPDATE quotes SET status = ?, response_note = ?, responded_at = datetime('now') WHERE id = ?",
+    [status, String(req.body.note || '').slice(0, 500) || null, q.id]);
+  logActivity('status_changed', `Angebot ${q.quote_number} ${status}`, 'quote', q.id);
+  adminNotify('request', {
+    subject: `Angebot ${q.quote_number} ${status}`,
+    html: `<h2>Angebot ${esc(q.quote_number)} ${status}</h2><p>${esc(q.customer_name)}</p>${req.body.note ? `<p>${esc(req.body.note)}</p>` : ''}`,
+    discordText: `Angebot ${q.quote_number} von ${q.customer_name} ${status}`
+  }, { email: true, discord: true });
+  res.json({ success: true, status });
 });
 
 // ==================== BACKUP API ====================
@@ -2710,7 +2992,7 @@ app.get('/api/customer/appointments', requireCustomerAuth, (req, res) => {
     'SELECT * FROM appointments WHERE customer_id = ? ORDER BY date DESC, time_slot DESC',
     [req.session.customerId]
   );
-  res.json(appointments);
+  res.json(appointments.map(({ admin_notes, ...a }) => a));
 });
 
 // Rechnungen des eingeloggten Kunden (Self-Service)
@@ -3069,7 +3351,7 @@ app.post('/api/admin/skills', requireAuth, (req, res) => {
   const { name, icon, category, level, color, sort_order } = req.body;
   const result = dbRun(
     'INSERT INTO skills (name, icon, category, level, color, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
-    [name, icon, category || 'frontend', level || 80, color || '#00ff88', sort_order || 0]
+    [name, icon, category || 'frontend', level || 80, color || '#2133ff', sort_order || 0]
   );
   res.json({ success: true, id: result.lastInsertRowid });
 });
@@ -3112,15 +3394,15 @@ async function sendWelcomeEmail(customer) {
 
   const subject = 'Willkommen bei ' + (settings.smtp_from_name || 'Mas0n1x Portfolio');
   const htmlContent = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #111; color: #fff;">
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #0a0d12;">
       <div style="text-align: center; margin-bottom: 30px;">
-        <h1 style="color: #00ff88;">Willkommen!</h1>
+        <h1 style="color: #2133ff;">Willkommen!</h1>
       </div>
       <p>Hallo${customer.name ? ` ${esc(customer.name)}` : ''},</p>
       <p>vielen Dank für Ihre Registrierung! Ihr Konto wurde erfolgreich erstellt.</p>
-      <p>Sie können sich jetzt im <a href="${settings.site_url || 'http://localhost:3000'}/kunde" style="color: #00ff88;">Kundenportal</a> anmelden und Ihre Projektanfragen verwalten.</p>
+      <p>Sie können sich jetzt im <a href="${settings.site_url || 'http://localhost:3000'}/kunde" style="color: #2133ff;">Kundenportal</a> anmelden und Ihre Projektanfragen verwalten.</p>
       <hr style="border: 1px solid #333; margin: 30px 0;">
-      <p style="color: #888; font-size: 12px;">Diese E-Mail wurde automatisch gesendet.</p>
+      <p style="color: #6a7483; font-size: 12px;">Diese E-Mail wurde automatisch gesendet.</p>
     </div>
   `;
 
@@ -3156,13 +3438,13 @@ async function sendPaymentReminder(invoice) {
   const subject = `Zahlungserinnerung - Rechnung ${invoice.invoice_number}`;
   const dueDate = new Date(invoice.due_date).toLocaleDateString('de-DE');
   const htmlContent = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background: #111; color: #fff;">
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #0a0d12;">
       <div style="text-align: center; margin-bottom: 30px;">
         <h1 style="color: #ff6b6b;">Zahlungserinnerung</h1>
       </div>
       <p>Sehr geehrte/r ${invoice.customer_name},</p>
       <p>wir möchten Sie freundlich daran erinnern, dass die folgende Rechnung noch offen ist:</p>
-      <div style="background: #1a1a1a; padding: 20px; border-radius: 8px; margin: 20px 0;">
+      <div style="background: #eceef2; padding: 20px; border-radius: 8px; margin: 20px 0;">
         <p><strong>Rechnungsnummer:</strong> ${invoice.invoice_number}</p>
         <p><strong>Betrag:</strong> ${invoice.total.toLocaleString('de-DE', { minimumFractionDigits: 2 })} EUR</p>
         <p><strong>Fällig seit:</strong> ${dueDate}</p>
@@ -3170,7 +3452,7 @@ async function sendPaymentReminder(invoice) {
       <p>Bitte überweisen Sie den offenen Betrag zeitnah auf das angegebene Konto.</p>
       <p>Falls die Zahlung bereits erfolgt ist, betrachten Sie diese E-Mail bitte als gegenstandslos.</p>
       <hr style="border: 1px solid #333; margin: 30px 0;">
-      <p style="color: #888; font-size: 12px;">Mit freundlichen Grüßen<br>${settings.impressum_name || 'Mas0n1x'}</p>
+      <p style="color: #6a7483; font-size: 12px;">Mit freundlichen Grüßen<br>${settings.impressum_name || 'Mas0n1x'}</p>
     </div>
   `;
 
