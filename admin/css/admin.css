@@ -813,26 +813,6 @@ body {
 .an-cust-stat b{color:var(--accent)}
 @media(max-width:980px){.an-kpis{grid-template-columns:repeat(2,1fr)}.an-grid{grid-template-columns:1fr}}
 
-/* ===== Sales-Kanban ===== */
-.view-toggle{display:inline-flex;gap:4px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:9px;padding:3px}
-.vt-btn{background:none;border:none;color:var(--text-secondary);font-size:.84rem;padding:7px 14px;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:.2s;font-family:inherit}
-.vt-btn.active{background:var(--accent);color:var(--accent-ink)}
-.kanban{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;align-items:start}
-.kb-col{background:var(--bg-secondary);border:1px solid var(--border);border-radius:12px;padding:12px;min-height:140px;transition:.15s}
-.kb-col.drag-over{border-color:var(--accent);background:var(--accent-glow)}
-.kb-col-head{display:flex;align-items:center;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:.66rem;text-transform:none;color:var(--text-secondary);margin-bottom:12px;padding:2px 4px}
-.kb-count{background:var(--bg-hover);color:var(--text-muted);border-radius:20px;padding:1px 8px;font-size:.7rem}
-.kb-card{background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:13px;margin-bottom:10px;cursor:grab;transition:.15s}
-.kb-card:hover{border-color:var(--border-accent)}
-.kb-card:active{cursor:grabbing}
-.kb-card.dragging{opacity:.4}
-.kb-card-type{font-size:.7rem;font-family:'IBM Plex Mono',monospace;color:var(--accent);margin-bottom:5px}
-.kb-card-name{font-size:.9rem;color:var(--text-primary);font-weight:500}
-.kb-card-meta{font-size:.74rem;color:var(--text-muted);margin-top:6px}
-.kb-empty{color:var(--text-muted);font-size:.78rem;text-align:center;padding:14px 0}
-@media(max-width:980px){.kanban{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:600px){.kanban{grid-template-columns:1fr}}
-
 /* ===== Terminbuchungen ===== */
 .bookings-list{display:flex;flex-direction:column;gap:12px}
 .bk-item{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:18px 20px}
@@ -5485,15 +5465,15 @@ h1, h2, h3 { font-family: var(--display); letter-spacing: -.02em; }
 .hint { color: var(--faint); font-weight: 400; }
 
 /* Knöpfe: überall Pillen, eine Höhe */
-.btn-primary, .btn-secondary, .btn-danger, .btn-success, .invoice-tab, .vt-btn {
+.btn-primary, .btn-secondary, .btn-danger, .btn-success, .invoice-tab {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 18px;
   border-radius: 999px; font: 500 .9rem var(--sans); text-transform: none; letter-spacing: 0; clip-path: none; box-shadow: none;
   border: 1.5px solid transparent; cursor: pointer; width: auto;
 }
-.btn-primary, .btn-success, .invoice-tab.active, .vt-btn.active { background: var(--btn); color: var(--btn-ink); }
+.btn-primary, .btn-success, .invoice-tab.active { background: var(--btn); color: var(--btn-ink); }
 .btn-primary:hover, .btn-success:hover { background: var(--btn); color: var(--btn-ink); filter: brightness(1.12); transform: none; box-shadow: none; }
 .btn-primary::before, .btn-primary::after { display: none; }
-.btn-secondary, .invoice-tab:not(.active), .vt-btn:not(.active) { background: transparent; color: var(--ink); border-color: var(--line2); }
+.btn-secondary, .invoice-tab:not(.active) { background: transparent; color: var(--ink); border-color: var(--line2); }
 .btn-secondary:hover { border-color: var(--ink); background: transparent; transform: none; }
 .btn-danger { background: transparent; color: var(--bad); border-color: var(--bad); }
 .login-container .btn-primary { width: 100%; }
@@ -5597,3 +5577,18 @@ input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(-
 .templates-list > .empty-state, .templates-list > .empty-templates, .items-grid > .empty-state { grid-column: 1 / -1; justify-self: stretch; text-align: center; }
 .main-content .dashboard-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
 @media (max-width: 768px) { .main-content .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+
+/* Anfragenliste am Handy: Status unter die Angaben, nichts abschneiden */
+@media (max-width:620px){
+  .requests-list .request-card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:16px}
+  .requests-list .request-info{min-width:0}
+  .requests-list .request-meta{flex-wrap:wrap;gap:6px 14px}
+  .requests-list .request-meta span{white-space:nowrap}
+  .requests-list .request-status{grid-column:2;justify-self:start}
+}
+
+/* Meldungen am Handy über der unteren Leiste */
+@media (max-width:900px){
+  .toast-container{left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  .toast-container .toast{min-width:0;max-width:none}
+}
