@@ -15,7 +15,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { authenticator } = require('otplib');
 const QRCode = require('qrcode');
-const { notifyBotHub } = require('./botHub');
+const { notifyBotHub, checkBotHub } = require('./botHub');
 const { ensureThumbs, withThumb } = require('./thumbs');
 
 const app = express();
@@ -1528,9 +1528,7 @@ app.get('/api/admin/integrations', requireAuth, async (req, res) => {
     ? { ok: true, status: 'Konfiguriert', detail: `${smtpUser} via ${smtpHost}` }
     : { ok: false, status: 'Nicht konfiguriert' };
   // Bot-Zentrale (Discord-Bot läuft ausgelagert)
-  out.discord = process.env.BOT_HUB_URL
-    ? { ok: true, status: 'Ausgelagert', detail: 'Läuft in der Bot-Zentrale' }
-    : { ok: false, status: 'Bot-Zentrale nicht konfiguriert' };
+  out.discord = await checkBotHub();
   res.json(out);
 });
 
