@@ -4,7 +4,7 @@
     "title": "LawNet",
     "groupDesc": "Das Ökosystem für Behörden-Roleplay auf FiveM: CAD/MDT, Personal, Leitstelle, Karte, Prüfung und Shop in einer Plattform.",
     "status": "completed",
-    "link": "https://demo.lawnet.sale",
+    "link": "https://demo.lawnet.dev",
     "tags": [
       "Node.js",
       "Express",
@@ -28,7 +28,7 @@
     "title": "PersoNet",
     "group": "LawNet",
     "status": "completed",
-    "link": "https://demo-personet.lawnet.sale",
+    "link": "https://demo-personet.lawnet.dev",
     "tags": [
       "React",
       "TypeScript",
@@ -51,7 +51,7 @@
     "title": "SaleNet",
     "group": "LawNet",
     "status": "completed",
-    "link": "https://lawnet.sale",
+    "link": "https://lawnet.dev",
     "tags": [
       "Node.js",
       "Stripe",
@@ -74,7 +74,7 @@
     "title": "DispatchNet",
     "group": "LawNet",
     "status": "completed",
-    "link": "https://lawnet.sale",
+    "link": "https://lawnet.dev",
     "tags": [
       "Next.js",
       "TypeScript",
@@ -96,7 +96,7 @@
     "title": "MapNet",
     "group": "LawNet",
     "status": "completed",
-    "link": "https://demo-mapnet.lawnet.sale",
+    "link": "https://demo-mapnet.lawnet.dev",
     "tags": [
       "Leaflet",
       "Node.js",
@@ -116,7 +116,7 @@
     "title": "AzubiNet",
     "group": "LawNet",
     "status": "completed",
-    "link": "https://demo-azubinet.lawnet.sale",
+    "link": "https://demo-azubinet.lawnet.dev",
     "tags": [
       "React",
       "TypeScript",
@@ -137,7 +137,7 @@
     "title": "MedNet",
     "group": "LawNet",
     "status": "completed",
-    "link": "https://demo-mednet.lawnet.sale",
+    "link": "https://demo-mednet.lawnet.dev",
     "tags": [
       "React",
       "TypeScript",
@@ -158,7 +158,7 @@
     "title": "CarNet",
     "group": "LawNet",
     "status": "completed",
-    "link": "https://demo-carnet.lawnet.sale",
+    "link": "https://demo-carnet.lawnet.dev",
     "tags": [
       "Next.js",
       "TypeScript",
@@ -179,7 +179,7 @@
     "title": "AnwaltNet",
     "group": "LawNet",
     "status": "completed",
-    "link": "https://demo-anwaltnet.lawnet.sale",
+    "link": "https://demo-anwaltnet.lawnet.dev",
     "tags": [
       "Next.js",
       "TypeScript",
@@ -200,7 +200,7 @@
     "title": "TowNet",
     "group": "LawNet",
     "status": "completed",
-    "link": "https://demo-townet.lawnet.sale",
+    "link": "https://demo-townet.lawnet.dev",
     "tags": [
       "Next.js",
       "TypeScript",
