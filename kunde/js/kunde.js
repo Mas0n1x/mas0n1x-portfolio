@@ -506,7 +506,7 @@ const FAQS = [
   ['Wie kann ich dir Dateien schicken?', 'Öffne ein Projekt und hänge die Datei an eine Nachricht an.'],
   ['Wie buche ich einen Termin?', 'Unter „Termine“ wählst du Datum und Uhrzeit. Ich bestätige den Termin zeitnah.'],
   ['Wo finde ich meine Rechnungen?', 'Unter „Rechnungen“. Du kannst sie als PDF sichern und, falls ein Bezahllink hinterlegt ist, direkt bezahlen.'],
-  ['Wie erreiche ich dich am schnellsten?', 'Per Nachricht im jeweiligen Projekt oder per E-Mail an support@mas0n1x.online.'],
+  ['Wie erreiche ich dich am schnellsten?', 'Per Nachricht im jeweiligen Projekt oder per E-Mail an support@mas0n1x.site.'],
 ];
 
 function showAccount() {

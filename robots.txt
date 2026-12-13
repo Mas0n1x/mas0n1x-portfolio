@@ -4,4 +4,4 @@ Disallow: /admin
 Disallow: /api/
 Disallow: /kunde
 
-Sitemap: https://mas0n1x.online/sitemap.xml
+Sitemap: https://mas0n1x.site/sitemap.xml

@@ -42,7 +42,7 @@
     <h1>Gleich wieder da.</h1>
     <p class="message">Ich arbeite gerade an Verbesserungen. Schau in ein paar Minuten noch einmal vorbei.</p>
     <div id="custom-message" class="custom-message" style="display:none"></div>
-    <p class="contact">Dringend? Schreib mir an <a href="mailto:support@mas0n1x.online">support@mas0n1x.online</a></p>
+    <p class="contact">Dringend? Schreib mir an <a href="mailto:support@mas0n1x.site">support@mas0n1x.site</a></p>
   </main>
   <script>
     fetch('/api/maintenance').then(r=>r.json()).then(d=>{if(d.message){const m=document.getElementById('custom-message');m.textContent=d.message;m.style.display='block';}}).catch(()=>{});

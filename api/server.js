@@ -645,10 +645,10 @@ const projectUpload = upload.fields([
 // Middleware
 // CORS nur für eigene Domains. Requests ohne Origin-Header (Server-zu-Server, curl)
 // bleiben erlaubt, ebenso Aufrufe vom selben Host, unter dem die Seite läuft.
-const SITE_URL = (process.env.SITE_URL || 'https://mas0n1x.online').replace(/\/$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://mas0n1x.site').replace(/\/$/, '');
 const allowedOrigins = new Set([
-  'https://mas0n1x.online',
-  'https://www.mas0n1x.online',
+  'https://mas0n1x.site',
+  'https://www.mas0n1x.site',
   'https://mas0n1x.site',
   'https://www.mas0n1x.site',
   'http://localhost:8101',
